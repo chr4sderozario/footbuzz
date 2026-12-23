@@ -294,7 +294,7 @@ export default defineConfig(() => {
       footballApiDevPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg'],
+        includeAssets: ['favicon.ico', 'favicon-48x48.png', 'favicon.png', 'favicon-512x512.png', 'icon.svg'],
         manifest: {
           id: '/',
           name: 'FootBuzz — Everything Football. One Place.',
@@ -306,6 +306,23 @@ export default defineConfig(() => {
           start_url: '/',
           scope: '/',
           icons: [
+            {
+              src: '/favicon-48x48.png',
+              sizes: '48x48',
+              type: 'image/png',
+            },
+            {
+              src: '/favicon.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/favicon-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any',
+            },
             {
               src: '/icon.svg',
               sizes: '192x192 512x512',
