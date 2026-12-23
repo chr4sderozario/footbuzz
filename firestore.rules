@@ -1,0 +1,167 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBoundedStringList(value, maxSize) {
+      return value is list
+        && value.size() <= maxSize
+        && (value.size() == 0 || value[0] is string);
+    }
+
+    function isValidNotificationSettings(obj) {
+      return obj is map
+        && obj.keys().hasAll(['matchStart', 'goals', 'redCards', 'fullTime', 'favoriteTeamOnly'])
+        && obj.keys().hasOnly(['matchStart', 'goals', 'redCards', 'fullTime', 'favoriteTeamOnly'])
+        && obj.matchStart is bool
+        && obj.goals is bool
+        && obj.redCards is bool
+        && obj.fullTime is bool
+        && obj.favoriteTeamOnly is bool;
+    }
+
+    function isValidPrivacySettings(obj) {
+      return obj is map
+        && obj.keys().hasAll(['adConsent', 'analyticsConsent'])
+        && obj.keys().hasOnly(['adConsent', 'analyticsConsent'])
+        && obj.adConsent is bool
+        && obj.analyticsConsent is bool;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'email',
+        'authProvider',
+        'preferredCategory',
+        'preferredTimezone',
+        'favoriteTeamIds',
+        'favoriteNationalTeamIds',
+        'favoritePlayerIds',
+        'favoriteCompetitionIds',
+        'favoriteMatchIds',
+        'notificationSettings',
+        'privacySettings',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'email',
+        'authProvider',
+        'preferredCategory',
+        'preferredTimezone',
+        'favoriteTeamIds',
+        'favoriteNationalTeamIds',
+        'favoritePlayerIds',
+        'favoriteCompetitionIds',
+        'favoriteMatchIds',
+        'notificationSettings',
+        'privacySettings',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid is string
+      && data.uid == request.auth.uid
+      && data.uid == userId
+      && isValidId(data.uid)
+      && data.displayName is string
+      && data.displayName.size() >= 1
+      && data.displayName.size() <= 80
+      && data.email is string
+      && data.email.size() >= 3
+      && data.email.size() <= 254
+      && data.authProvider is string
+      && data.authProvider in ['email', 'google']
+      && data.preferredCategory is string
+      && data.preferredCategory in ['ALL', 'MEN', 'WOMEN', 'YOUTH', 'UNCLASSIFIED']
+      && data.preferredTimezone is string
+      && data.preferredTimezone.size() >= 1
+      && data.preferredTimezone.size() <= 64
+      && isBoundedStringList(data.favoriteTeamIds, 50)
+      && isBoundedStringList(data.favoriteNationalTeamIds, 30)
+      && isBoundedStringList(data.favoritePlayerIds, 50)
+      && isBoundedStringList(data.favoriteCompetitionIds, 40)
+      && isBoundedStringList(data.favoriteMatchIds, 50)
+      && isValidNotificationSettings(data.notificationSettings)
+      && isValidPrivacySettings(data.privacySettings)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Strict owner-only user profile & football preferences (PII isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'preferredCategory',
+          'preferredTimezone',
+          'favoriteTeamIds',
+          'favoriteNationalTeamIds',
+          'favoritePlayerIds',
+          'favoriteCompetitionIds',
+          'favoriteMatchIds',
+          'notificationSettings',
+          'privacySettings',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // Backend-only subscription records (users may read only their own; client writes denied)
+    match /subscriptions/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // Startup connectivity probe path (returns non-existent doc without exposing user data)
+    match /test/connection {
+      allow get: if false;
+      allow list, write: if false;
+    }
+  }
+}

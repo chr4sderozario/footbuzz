@@ -13,7 +13,7 @@ export interface ProviderCompetition {
   slug: string;
   region: 'Asia' | 'Europe' | 'South America' | 'North America' | 'Africa' | 'Oceania' | 'International';
   country: string;
-  gender: 'Men' | 'Women';
+  gender: 'Men' | 'Women' | 'Youth';
   category: 'League' | 'Domestic Cup' | 'Continental Club' | 'International National' | 'Super Cup';
   logoUrl?: string;
   seasonDisplay?: string;
@@ -450,6 +450,100 @@ export const OFFICIAL_PROVIDER_COMPETITIONS: ProviderCompetition[] = [
     gender: 'Men',
     category: 'International National',
     logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/100.png',
+  },
+
+  // WOMEN'S COMPETITIONS
+  {
+    id: 'eng.w.1',
+    name: "Barclays Women's Super League",
+    shortName: 'WSL',
+    slug: 'eng.w.1',
+    region: 'Europe',
+    country: 'England',
+    gender: 'Women',
+    category: 'League',
+  },
+  {
+    id: 'usa.nwsl',
+    name: "National Women's Soccer League",
+    shortName: 'NWSL',
+    slug: 'usa.nwsl',
+    region: 'North America',
+    country: 'USA',
+    gender: 'Women',
+    category: 'League',
+  },
+  {
+    id: 'esp.w.1',
+    name: 'Liga F',
+    shortName: 'Liga F',
+    slug: 'esp.w.1',
+    region: 'Europe',
+    country: 'Spain',
+    gender: 'Women',
+    category: 'League',
+  },
+  {
+    id: 'fra.w.1',
+    name: 'Arkema Première Ligue',
+    shortName: 'Première Ligue',
+    slug: 'fra.w.1',
+    region: 'Europe',
+    country: 'France',
+    gender: 'Women',
+    category: 'League',
+  },
+  {
+    id: 'ger.w.1',
+    name: 'Frauen-Bundesliga',
+    shortName: 'Frauen-Bundesliga',
+    slug: 'ger.w.1',
+    region: 'Europe',
+    country: 'Germany',
+    gender: 'Women',
+    category: 'League',
+  },
+  {
+    id: 'uefa.wchampions',
+    name: "UEFA Women's Champions League",
+    shortName: 'UWCL',
+    slug: 'uefa.wchampions',
+    region: 'Europe',
+    country: 'Europe',
+    gender: 'Women',
+    category: 'Continental Club',
+  },
+  {
+    id: 'ind.iwl',
+    name: "Indian Women's League",
+    shortName: 'IWL',
+    slug: 'ind.iwl',
+    region: 'Asia',
+    country: 'India',
+    gender: 'Women',
+    category: 'League',
+  },
+
+  // YOUTH COMPETITIONS
+  {
+    id: 'fifa.u20',
+    name: 'FIFA U-20 World Cup',
+    shortName: 'U-20 World Cup',
+    slug: 'fifa.u20',
+    region: 'International',
+    country: 'Global',
+    gender: 'Youth',
+    category: 'International National',
+  },
+  {
+    id: 'fifa.u17',
+    name: 'FIFA U-17 World Cup',
+    shortName: 'U-17 World Cup',
+    slug: 'fifa.u17',
+    region: 'International',
+    country: 'Global',
+    gender: 'Youth',
+    category: 'International National',
   },
 ];
 

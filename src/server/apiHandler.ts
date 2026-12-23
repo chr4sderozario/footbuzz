@@ -6,6 +6,15 @@
  */
 
 import { Match, MatchStatus } from '../types/football.js';
+import { isNationalTeam } from '../utils/flagUtils.js';
+import {
+  classifyFootballCategory,
+  deduplicateMatches,
+  normalizeMatchStatus,
+  resolveCompetitionCategory,
+  resolveCompetitionName,
+} from '../utils/footballClassification.js';
+import { parseEspnEvent } from './espnService.js';
 
 // In-memory cache for live matches (20-second TTL)
 const cache = new Map<string, { data: any; timestamp: number }>();
@@ -102,16 +111,31 @@ export async function fetchRealProviderMatches(dateStr: string): Promise<Match[]
               else if (isPostponed) status = 'POSTPONED';
               else if (isCancelled) status = 'CANCELLED';
 
-              const matchDate = m.utcDate ? m.utcDate.split('T')[0] : dateStr;
-              const matchTime = m.utcDate ? m.utcDate.split('T')[1]?.substring(0, 5) || '19:00' : '19:00';
+              const matchDateObj = m.utcDate ? new Date(m.utcDate) : new Date(dateStr);
+              const hasValidDate = !isNaN(matchDateObj.getTime());
+              const matchDate = hasValidDate ? matchDateObj.toISOString().split('T')[0] : dateStr;
+              const matchTime = hasValidDate ? matchDateObj.toISOString().slice(11, 16) : '00:00';
+              const kickoffTimestamp = hasValidDate ? matchDateObj.getTime() : undefined;
+              const compCode = String(m.competition?.code || 'comp-general').toLowerCase();
+              const compName = resolveCompetitionName(m.competition?.name, undefined, undefined, compCode);
+              const homeIsNat = isNationalTeam(m.homeTeam.name, m.area?.name);
+              const awayIsNat = isNationalTeam(m.awayTeam.name, m.area?.name);
 
               matches.push({
                 id: providerId,
                 providerMatchId: String(m.id),
-                competitionId: m.competition?.code?.toLowerCase() || 'comp-general',
-                competitionName: m.competition?.name || 'Football League',
-                competitionCategory: 'league',
+                competitionId: compCode,
+                competitionName: compName,
+                competitionCategory: resolveCompetitionCategory(compName, compCode, homeIsNat, awayIsNat),
                 competitionEmblem: m.competition?.emblem || undefined,
+                gender: classifyFootballCategory({
+                  competitionSlug: compCode,
+                  competitionName: compName,
+                  homeTeamName: m.homeTeam.name,
+                  awayTeamName: m.awayTeam.name,
+                }),
+                statusNormalized: normalizeMatchStatus(status),
+                kickoffTimestamp,
                 season: String(m.season?.startDate?.split('-')[0] || new Date().getFullYear()),
                 round: m.matchday ? `Matchday ${m.matchday}` : undefined,
                 date: matchDate,
@@ -126,6 +150,7 @@ export async function fetchRealProviderMatches(dateStr: string): Promise<Match[]
                   code: m.homeTeam.tla || m.homeTeam.name.substring(0, 3).toUpperCase(),
                   crestUrl: m.homeTeam.crest || undefined,
                   country: m.area?.name || '',
+                  isNational: homeIsNat,
                 },
                 awayTeam: {
                   id: `team-${m.awayTeam.id}`,
@@ -134,6 +159,7 @@ export async function fetchRealProviderMatches(dateStr: string): Promise<Match[]
                   code: m.awayTeam.tla || m.awayTeam.name.substring(0, 3).toUpperCase(),
                   crestUrl: m.awayTeam.crest || undefined,
                   country: m.area?.name || '',
+                  isNational: awayIsNat,
                 },
                 score: {
                   home: isScheduled || isPostponed || isCancelled ? null : m.score?.fullTime?.home ?? 0,
@@ -168,120 +194,11 @@ export async function fetchRealProviderMatches(dateStr: string): Promise<Match[]
       const data: any = await res.json();
       if (Array.isArray(data.events)) {
         for (const ev of data.events) {
-          if (!ev.id || !ev.competitions || !ev.competitions[0]) continue;
-          const comp = ev.competitions[0];
-          const competitors = comp.competitors || [];
-          if (competitors.length < 2) continue;
-
-          const homeComp = competitors.find((c: any) => c.homeAway === 'home') || competitors[0];
-          const awayComp = competitors.find((c: any) => c.homeAway === 'away') || competitors[1];
-
-          if (!homeComp?.team?.id || !awayComp?.team?.id) continue;
-
-          const providerMatchId = String(ev.id);
-          const fullId = `espn-${providerMatchId}`;
-          if (seenMatchIds.has(fullId)) continue;
-          seenMatchIds.add(fullId);
-
-          const state = comp.status?.type?.state;
-          const statusName = comp.status?.type?.name || '';
-          const isLive = state === 'in' || statusName.includes('IN_PROGRESS') || statusName.includes('HALFTIME');
-          const isFinished = state === 'post' || statusName.includes('FINAL');
-          const isPostponed = statusName.includes('POSTPONED') || statusName.includes('SUSPENDED');
-          const isCancelled = statusName.includes('CANCEL');
-
-          let status: MatchStatus = 'SCHEDULED';
-          if (isLive) {
-            status = statusName.includes('HALFTIME') ? 'HT' : 'LIVE';
-          } else if (isFinished) {
-            status = 'FINISHED';
-          } else if (isPostponed) {
-            status = 'POSTPONED';
-          } else if (isCancelled) {
-            status = 'CANCELLED';
+          const parsed = parseEspnEvent(ev, dateStr);
+          if (parsed && !seenMatchIds.has(parsed.id)) {
+            seenMatchIds.add(parsed.id);
+            matches.push(parsed);
           }
-
-          const homeScoreNum = homeComp.score !== undefined && homeComp.score !== null ? parseInt(homeComp.score, 10) : null;
-          const awayScoreNum = awayComp.score !== undefined && awayComp.score !== null ? parseInt(awayComp.score, 10) : null;
-
-          const homeScore = isLive || isFinished ? (isNaN(homeScoreNum!) ? 0 : homeScoreNum) : null;
-          const awayScore = isLive || isFinished ? (isNaN(awayScoreNum!) ? 0 : awayScoreNum) : null;
-
-          const clockDisplay = comp.status?.displayClock || '';
-          const parsedMinute = parseInt(clockDisplay, 10);
-          const minute = isLive ? (isNaN(parsedMinute) ? (comp.status?.period === 1 ? 30 : 70) : parsedMinute) : undefined;
-
-          const eventDateObj = new Date(ev.date || dateStr);
-          const eventDateStr = !isNaN(eventDateObj.getTime())
-            ? eventDateObj.toISOString().split('T')[0]
-            : dateStr;
-          const eventTimeStr = !isNaN(eventDateObj.getTime())
-            ? eventDateObj.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
-            : '19:00';
-
-          const leagueName = ev.league?.name || comp.league?.name || 'Football League';
-          const leagueSlug = ev.league?.slug || ev.league?.id || 'soccer-league';
-
-          const eventsList: any[] = [];
-          if (Array.isArray(comp.details)) {
-            comp.details.forEach((det: any, idx: number) => {
-              if (det.type?.text?.toLowerCase().includes('goal') || det.scoringPlay) {
-                eventsList.push({
-                  id: `ev-${providerMatchId}-${idx}`,
-                  minute: parseInt(det.clock?.displayValue, 10) || 0,
-                  type: 'GOAL',
-                  teamId: det.team?.id ? `team-${det.team.id}` : `team-${homeComp.team.id}`,
-                  teamName: det.team?.displayName || homeComp.team.displayName,
-                  playerId: det.athletesInvolved?.[0]?.id || `p-${idx}`,
-                  playerName: det.athletesInvolved?.[0]?.displayName || det.participants?.[0]?.athlete?.displayName || 'Goal',
-                  detail: det.type?.text || 'Goal',
-                  isHomeTeam: det.team?.id === homeComp.team.id,
-                });
-              }
-            });
-          }
-
-          matches.push({
-            id: fullId,
-            providerMatchId,
-            competitionId: `comp-${leagueSlug}`,
-            competitionName: leagueName,
-            competitionCategory: 'league',
-            competitionEmblem: ev.league?.logos?.[0]?.href || undefined,
-            season: String(ev.season?.year || new Date().getFullYear()),
-            round: comp.round ? `Round ${comp.round}` : undefined,
-            date: eventDateStr,
-            time: eventTimeStr,
-            timezone: 'Local',
-            status,
-            minute,
-            homeTeam: {
-              id: `team-${homeComp.team.id}`,
-              name: homeComp.team.displayName || homeComp.team.name,
-              shortName: homeComp.team.shortDisplayName || homeComp.team.name,
-              code: homeComp.team.abbreviation || homeComp.team.name.substring(0, 3).toUpperCase(),
-              crestUrl: homeComp.team.logo || undefined,
-              country: homeComp.team.location || '',
-            },
-            awayTeam: {
-              id: `team-${awayComp.team.id}`,
-              name: awayComp.team.displayName || awayComp.team.name,
-              shortName: awayComp.team.shortDisplayName || awayComp.team.name,
-              code: awayComp.team.abbreviation || awayComp.team.name.substring(0, 3).toUpperCase(),
-              crestUrl: awayComp.team.logo || undefined,
-              country: awayComp.team.location || '',
-            },
-            score: {
-              home: homeScore,
-              away: awayScore,
-            },
-            venue: comp.venue?.fullName || 'Stadium',
-            city: comp.venue?.address?.city || '',
-            attendance: comp.attendance || undefined,
-            events: eventsList,
-            postponedReason: isPostponed ? comp.notes?.[0]?.headline || 'Match Postponed' : undefined,
-            ticketInfo: { available: false, providerName: '', ticketUrl: '', officialOrAuthorized: false },
-          });
         }
       }
     }
@@ -289,8 +206,9 @@ export async function fetchRealProviderMatches(dateStr: string): Promise<Match[]
     console.error('Real provider matches fetch error:', error);
   }
 
-  setCache(cacheKey, matches);
-  return matches;
+  const deduped = deduplicateMatches(matches);
+  setCache(cacheKey, deduped);
+  return deduped;
 }
 
 export async function fetchRealMatchSummary(providerMatchId: string): Promise<any> {

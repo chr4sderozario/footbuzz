@@ -1,393 +1,793 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
+ * FootBuzz Protected Account Area (My Profile, Favourite Teams, Saved Matches, Settings)
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   User,
-  Heart,
-  Bell,
-  Trash2,
-  LogOut,
   Shield,
-  Save,
-  Check,
-  Smartphone,
+  Bell,
+  Globe,
   Crown,
-  Sparkles,
+  Heart,
+  Bookmark,
+  Settings,
+  LogOut,
+  Trash2,
+  Mail,
+  CheckCircle2,
+  AlertTriangle,
+  HelpCircle,
+  Loader2,
+  Lock,
+  Calendar,
+  ExternalLink,
 } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
-import { footballApi } from '../../services/footballApi';
-import { ClubCrest } from '../common/ClubCrest';
+import { AccountSection, getUserInitials, useApp } from '../../context/AppContext';
+import { COMMON_TIMEZONES } from '../../config/platformConfig';
+import { CategoryFilterBar } from '../common/CategoryFilterBar';
 import { SubscriptionPlansModal } from '../common/SubscriptionPlansModal';
+import { footballApi } from '../../services/footballApi';
 
 export const AccountPage: React.FC = () => {
   const {
     user,
-    logout,
-    updateUserProfile,
-    deleteAccount,
-    navigateTo,
-    toggleFollowTeam,
-    toggleFollowPlayer,
+    firebaseUser,
+    authReady,
+    isLoggedIn,
+    accountSection,
+    setAccountSection,
     setAuthModalOpen,
+    updateUserProfile,
+    resendVerificationEmail,
+    logout,
+    deleteAccount,
+    preferredCategory,
+    setPreferredCategory,
+    preferredTimezone,
+    setPreferredTimezone,
+    privacySettings,
+    updatePrivacySettings,
+    notificationPreferences,
+    updateNotificationPreferences,
+    subscription,
+    isAdFree,
+    toggleFollowTeam,
+    toggleFollowNationalTeam,
+    toggleBookmarkMatch,
+    navigateTo,
+    addToast,
   } = useApp();
 
-  const [name, setName] = useState(user?.name || '');
+  const effectiveName =
+    user?.name || firebaseUser?.displayName || firebaseUser?.email?.split('@')[0] || 'Football Fan';
+  const effectiveEmail = user?.email || firebaseUser?.email || '';
+  const avatarSrc = firebaseUser?.photoURL || user?.avatarUrl || '';
+  const initials = getUserInitials(effectiveName, effectiveEmail);
+  const authProvider =
+    user?.authProvider ||
+    (firebaseUser?.providerData.some((p) => p.providerId === 'google.com') ? 'google' : 'email');
+
+  const [displayName, setDisplayName] = useState(effectiveName);
+  const [savingName, setSavingName] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const [subModalOpen, setSubModalOpen] = useState(false);
-  const [notifSettings, setNotifSettings] = useState(
-    user?.notificationSettings || {
-      matchStart: true,
-      goals: true,
-      redCards: true,
-      fullTime: true,
-      favoriteTeamOnly: false,
-    }
-  );
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
-  React.useEffect(() => {
-    if (user) {
-      setName(user.name);
-      if (user.notificationSettings) {
-        setNotifSettings(user.notificationSettings);
-      }
-    }
-  }, [user]);
+  useEffect(() => {
+    setDisplayName(effectiveName);
+  }, [effectiveName]);
 
-  if (!user) {
+  useEffect(() => {
+    setAvatarLoadFailed(false);
+  }, [avatarSrc]);
+
+  const handleSaveName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!displayName.trim()) return;
+    setSavingName(true);
+    try {
+      await updateUserProfile({ name: displayName.trim() });
+    } finally {
+      setSavingName(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setLoggingOut(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleteError('');
+    try {
+      await deleteAccount();
+      setConfirmDelete(false);
+    } catch (err: any) {
+      setDeleteError(err?.message || 'Could not delete account.');
+    }
+  };
+
+  // Prevent flashing logged-out gate while Firebase Auth restores session
+  if (!authReady) {
     return (
-      <div className="p-8 sm:p-12 text-center rounded-3xl bg-white border border-slate-200/90 shadow-xs max-w-lg mx-auto space-y-5 animate-in fade-in">
-        <div className="w-16 h-16 rounded-full bg-emerald-50 text-[#009270] flex items-center justify-center mx-auto">
-          <User className="w-8 h-8" />
-        </div>
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 font-display">Sign In or Create Account</h2>
-          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            You are currently browsing as a guest. Sign in or create an account with any email, password, or Google account you want to follow clubs, track players, and customize live match notifications.
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-2.5 max-w-xs mx-auto pt-2">
-          <button
-            onClick={() => setAuthModalOpen(true)}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#009270] hover:bg-[#028060] text-white font-bold text-xs transition-colors shadow-xs"
-          >
-            Sign In / Create Account
-          </button>
-
-          <button
-            onClick={() => setAuthModalOpen(true)}
-            className="w-full py-2.5 px-4 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-800 font-bold text-xs transition-colors flex items-center justify-center gap-2"
-          >
-            <svg className="w-4 h-4" viewBox="0 0 24 24">
-              <path
-                fill="#4285F4"
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-              />
-            </svg>
-            <span>Continue with Google Account</span>
-          </button>
-        </div>
-
-        {/* Subscriptions Teaser Card for Guest */}
-        <div className="pt-3 border-t border-slate-100 max-w-xs mx-auto">
-          <button
-            onClick={() => setSubModalOpen(true)}
-            className="w-full p-3 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 hover:border-amber-300 text-left transition-all group flex items-center justify-between cursor-pointer"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-bold shadow-xs">
-                <Crown className="w-4 h-4 fill-current" />
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-black text-slate-900">FootBuzz Subscriptions</span>
-                  <span className="text-[9px] font-mono font-black uppercase px-1.5 py-0.2 rounded-full bg-slate-900 text-amber-300">
-                    Soon
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-600 font-medium">
-                  Plus · Pro · Max perks & priority waitlist
-                </p>
-              </div>
-            </div>
-            <Sparkles className="w-4 h-4 text-amber-500 shrink-0 group-hover:scale-110 transition-transform" />
-          </button>
-        </div>
-
-        {/* Subscription Plans Modal */}
-        <SubscriptionPlansModal isOpen={subModalOpen} onClose={() => setSubModalOpen(false)} />
+      <div className="max-w-xl mx-auto py-20 px-4 flex flex-col items-center justify-center gap-3 text-slate-600 dark:text-slate-300">
+        <Loader2 className="w-7 h-7 animate-spin text-[#008F72]" />
+        <p className="text-sm font-semibold">Checking your session...</p>
       </div>
     );
   }
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    updateUserProfile({
-      name,
-      notificationSettings: notifSettings,
-    });
-  };
-
-  const followedTeams = user.favoriteTeamIds
-    .map((id) => footballApi.getTeamById(id))
-    .filter(Boolean);
-
-  const followedPlayers = user.favoritePlayerIds
-    .map((id) => footballApi.getPlayerById(id))
-    .filter(Boolean);
-
-  return (
-    <div className="space-y-8 pb-16 animate-in fade-in duration-200 max-w-4xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 p-6 shadow-xs">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 font-display">
-            Account & Personalization
+  // Protected route gate when logged out
+  if (!isLoggedIn || !firebaseUser) {
+    return (
+      <div className="max-w-xl mx-auto py-12 px-4 space-y-6">
+        <div className="bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700 rounded-2xl p-8 text-center space-y-4 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-[#008F72]/10 text-[#008F72] mx-auto flex items-center justify-center">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h1 className="text-xl font-black font-display text-slate-900 dark:text-white">
+            Sign in to access your account
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Manage your followed football clubs, player watchlists, and live match alerts.
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Your profile, favourite teams, saved matches, and account settings are protected. Sign in or create an account to continue.
           </p>
-        </div>
-
-        <button
-          onClick={logout}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 hover:bg-rose-50 hover:border-rose-300 text-xs font-semibold text-rose-600 transition-colors self-start"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Sign Out</span>
-        </button>
-      </div>
-
-      {/* Main Settings Form */}
-      <form onSubmit={handleSave} className="space-y-6">
-        {/* Profile Card */}
-        <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-1 border-b border-slate-100">
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 font-display">
-              <User className="w-4 h-4 text-[#009270]" /> User Profile Information
-            </h2>
-            {user.authProvider === 'google' ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-bold">
-                <svg className="w-3 h-3" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                </svg>
-                <span>Google Account</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#009270] text-[10px] font-bold">
-                <Check className="w-3 h-3" />
-                <span>FootBuzz Verified</span>
-              </span>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Display Name</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:outline-hidden focus:border-[#009270]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
-              <input
-                type="email"
-                disabled
-                value={user.email}
-                className="w-full px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-500 cursor-not-allowed"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Notification Preferences */}
-        <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 p-6 shadow-xs space-y-4">
-          <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 font-display">
-            <Bell className="w-4 h-4 text-amber-500" /> Match Day Alert Preferences
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            {[
-              { key: 'matchStart', label: 'Match Kickoff Starting' },
-              { key: 'goals', label: 'Live Goals & Penalties' },
-              { key: 'redCards', label: 'Red Card Warnings' },
-              { key: 'fullTime', label: 'Full Time Final Score' },
-            ].map((setting) => (
-              <label
-                key={setting.key}
-                className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer hover:border-emerald-500 transition-colors"
-              >
-                <span className="text-slate-800 font-medium">{setting.label}</span>
-                <input
-                  type="checkbox"
-                  checked={(notifSettings as any)[setting.key]}
-                  onChange={(e) =>
-                    setNotifSettings({
-                      ...notifSettings,
-                      [setting.key]: e.target.checked,
-                    })
-                  }
-                  className="w-4 h-4 rounded text-[#009270] bg-white border-slate-300 focus:ring-0 cursor-pointer accent-[#009270]"
-                />
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex justify-end">
           <button
-            type="submit"
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#009270] hover:bg-[#028060] text-white font-bold text-xs transition-colors shadow-xs"
+            type="button"
+            onClick={() => setAuthModalOpen(true)}
+            className="px-6 py-2.5 rounded-xl bg-[#008F72] hover:bg-[#006B57] text-white text-sm font-bold transition-colors cursor-pointer"
           >
-            <Save className="w-4 h-4" />
-            <span>Save Preferences</span>
+            Sign In / Create Account
           </button>
         </div>
-      </form>
-
-      {/* Followed Clubs & Players Section */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Followed Clubs */}
-        <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 p-6 shadow-xs space-y-4">
-          <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 font-display">
-            <Heart className="w-4 h-4 text-rose-500" /> Followed Clubs ({followedTeams.length})
-          </h2>
-
-          {followedTeams.length === 0 ? (
-            <p className="text-xs text-slate-500 py-3">No clubs followed yet.</p>
-          ) : (
-            <div className="space-y-2">
-              {followedTeams.map((t) => (
-                <div
-                  key={`ft-${t!.id}`}
-                  className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
-                >
-                  <div
-                    onClick={() => navigateTo('team-detail', { teamId: t!.id })}
-                    className="flex items-center gap-2.5 cursor-pointer hover:text-[#009270]"
-                  >
-                    <ClubCrest name={t!.name} code={t!.code} primaryColor={t!.primaryColor} size="xs" />
-                    <span className="font-bold text-slate-900">{t!.name}</span>
-                  </div>
-                  <button
-                    onClick={() => toggleFollowTeam(t!.id)}
-                    className="text-[11px] text-rose-600 hover:underline font-semibold"
-                  >
-                    Unfollow
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Followed Players */}
-        <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 p-6 shadow-xs space-y-4">
-          <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 font-display">
-            <User className="w-4 h-4 text-sky-600" /> Tracked Players ({followedPlayers.length})
-          </h2>
-
-          {followedPlayers.length === 0 ? (
-            <p className="text-xs text-slate-500 py-3">No players tracked yet.</p>
-          ) : (
-            <div className="space-y-2">
-              {followedPlayers.map((p) => (
-                <div
-                  key={`fp-${p!.id}`}
-                  className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
-                >
-                  <div
-                    onClick={() => navigateTo('player-detail', { playerId: p!.id })}
-                    className="cursor-pointer hover:text-[#009270]"
-                  >
-                    <span className="font-bold text-slate-900">{p!.name}</span>
-                    <span className="text-slate-500 ml-1.5 font-mono text-[10px]">({p!.currentTeamName})</span>
-                  </div>
-                  <button
-                    onClick={() => toggleFollowPlayer(p!.id)}
-                    className="text-[11px] text-rose-600 hover:underline font-semibold"
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </div>
+    );
+  }
 
-      {/* Subscriptions Teaser Card for Logged In User */}
-      <div className="rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-emerald-500/10 border border-amber-300/60 p-6 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-amber-400 text-slate-950 font-bold">
-              <Crown className="w-4 h-4 fill-current" />
-            </div>
-            <h3 className="text-sm font-black text-slate-900 font-display">
-              FootBuzz Subscriptions · Plus · Pro · Max
-            </h3>
-            <span className="text-[10px] font-mono font-black uppercase px-2 py-0.5 rounded-full bg-slate-900 text-amber-300">
-              Coming Soon
-            </span>
+  const favClubIds = user?.favoriteTeamIds || [];
+  const favNatIds = user?.favoriteNationalTeamIds || [];
+  const favCompsCount = user?.favoriteCompetitionIds?.length || 0;
+  const savedMatchIds = user?.favoriteMatchIds || [];
+
+  const memberSince =
+    user?.joinedDate ||
+    (firebaseUser.metadata?.creationTime
+      ? new Date(firebaseUser.metadata.creationTime).toISOString().split('T')[0]
+      : '—');
+
+  const sectionTabs: Array<{
+    id: AccountSection;
+    label: string;
+    icon: React.FC<{ className?: string }>;
+  }> = [
+    { id: 'profile', label: 'My Profile', icon: User },
+    { id: 'favourite-teams', label: 'Favourite Teams', icon: Heart },
+    { id: 'saved-matches', label: 'Saved Matches', icon: Bookmark },
+    { id: 'settings', label: 'Settings', icon: Settings },
+  ];
+
+  const renderAvatar = (sizeClass: string, textClass: string) => (
+    <div
+      className={`${sizeClass} rounded-full bg-[#008F72] text-white flex items-center justify-center overflow-hidden border-2 border-[#008F72]/20 shrink-0`}
+    >
+      {avatarSrc && !avatarLoadFailed ? (
+        <img
+          src={avatarSrc}
+          alt={effectiveName}
+          onError={() => setAvatarLoadFailed(true)}
+          className="w-full h-full object-cover"
+          referrerPolicy="no-referrer"
+        />
+      ) : (
+        <span className={`${textClass} font-black font-display select-none`}>{initials}</span>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="max-w-4xl mx-auto py-6 px-4 space-y-6 pb-24">
+      {/* Compact Account Header */}
+      <section className="bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+        <div className="flex items-center gap-4 min-w-0">
+          {renderAvatar('w-14 h-14', 'text-lg')}
+          <div className="min-w-0">
+            <h1 className="text-xl font-black font-display text-slate-900 dark:text-white truncate">
+              {effectiveName}
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">
+              <Mail className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{effectiveEmail}</span>
+              {firebaseUser.emailVerified ? (
+                <span className="inline-flex items-center gap-1 text-[#008F72] font-bold">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Verified
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-amber-600 font-bold">
+                  <AlertTriangle className="w-3.5 h-3.5" /> Unverified
+                </span>
+              )}
+            </p>
           </div>
-          <p className="text-xs text-slate-600 max-w-xl">
-            Upgrade your football universe with ad-free live updates, deep xG radar, 30-year Head-to-Head archives, and unlimited FootAI intelligence.
-          </p>
         </div>
 
-        <button
-          onClick={() => setSubModalOpen(true)}
-          className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-xs transition-all shadow-xs shrink-0 cursor-pointer"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>View Plans Teaser</span>
-        </button>
-      </div>
-
-      {/* Danger Zone: Account Deletion */}
-      <div className="rounded-2xl bg-rose-50 border border-rose-200 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h3 className="text-sm font-bold text-rose-900 flex items-center gap-2 font-display">
-            <Trash2 className="w-4 h-4 text-rose-600" /> Reset Account & Local Data
-          </h3>
-          <p className="text-xs text-rose-700/80 mt-0.5">
-            Permanently erase your local profile, preferences, and saved favorites.
-          </p>
+        <div className="flex items-center gap-2 shrink-0">
+          {isAdFree && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#081521] text-[#FFB800] text-xs font-bold">
+              <Crown className="w-3.5 h-3.5" /> FootBuzz Plus
+            </span>
+          )}
         </div>
-        <button
-          onClick={() => {
-            if (confirm('Are you sure you want to delete your FootBuzz profile?')) {
-              deleteAccount();
-            }
-          }}
-          className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition-colors shrink-0 shadow-xs"
-        >
-          Delete Account
-        </button>
+      </section>
+
+      {/* Account Section Tabs */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Account sections">
+        {sectionTabs.map((tab) => {
+          const Icon = tab.icon;
+          const active = accountSection === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setAccountSection(tab.id)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                active
+                  ? 'bg-[#008F72] text-white shadow-xs'
+                  : 'bg-white dark:bg-[#0d1f2f] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-[#008F72] hover:text-[#008F72]'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Subscription Plans Modal */}
+      {/* SECTION: MY PROFILE */}
+      {accountSection === 'profile' && (
+        <div className="space-y-6">
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              { label: 'Favourite Clubs', count: favClubIds.length, action: () => setAccountSection('favourite-teams') },
+              { label: 'National Teams', count: favNatIds.length, action: () => setAccountSection('favourite-teams') },
+              { label: 'Competitions', count: favCompsCount, action: () => navigateTo('competitions') },
+              { label: 'Saved Matches', count: savedMatchIds.length, action: () => setAccountSection('saved-matches') },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={item.action}
+                className="bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700 rounded-2xl p-4 text-left hover:border-[#008F72] transition-colors cursor-pointer"
+              >
+                <div className="text-2xl font-black font-mono text-slate-900 dark:text-white">
+                  {item.count}
+                </div>
+                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
+                  <Heart className="w-3 h-3 text-[#008F72]" />
+                  {item.label}
+                </div>
+              </button>
+            ))}
+          </section>
+
+          <section className="bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700 rounded-2xl p-6 space-y-4 shadow-xs">
+            <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+              <User className="w-4 h-4 text-[#008F72]" /> Profile Overview
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                <div className="text-slate-500 font-semibold">Display Name</div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">{effectiveName}</div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                <div className="text-slate-500 font-semibold">Sign-In Method</div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+                  {authProvider === 'google' ? 'Google Account' : 'Email & Password'}
+                </div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                <div className="text-slate-500 font-semibold">Member Since</div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-[#008F72]" />
+                  <span>{memberSince}</span>
+                </div>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+                <div className="text-slate-500 font-semibold">Default Football Category</div>
+                <div className="text-sm font-bold text-[#008F72] mt-0.5">{preferredCategory}</div>
+              </div>
+            </div>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setAccountSection('settings')}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#008F72] hover:bg-[#006B57] text-white text-xs font-bold transition-colors cursor-pointer"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>Manage Account Settings</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* SECTION: FAVOURITE TEAMS */}
+      {accountSection === 'favourite-teams' && (
+        <div className="space-y-6">
+          <section className="bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700 rounded-2xl p-6 space-y-5 shadow-xs">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                <Heart className="w-4 h-4 text-[#008F72]" /> Favourite Clubs ({favClubIds.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigateTo('teams')}
+                className="text-xs font-bold text-[#008F72] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>Browse Teams</span>
+                <ExternalLink className="w-3 h-3" />
+              </button>
+            </div>
+
+            {favClubIds.length === 0 ? (
+              <div className="p-6 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-3">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  You haven&apos;t followed any clubs yet. Follow teams to sync them across devices.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('teams')}
+                  className="px-4 py-2 rounded-xl bg-[#008F72] hover:bg-[#006B57] text-white text-xs font-bold cursor-pointer"
+                >
+                  Explore Clubs
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {favClubIds.map((teamId) => {
+                  const team = footballApi.getTeamById(teamId);
+                  return (
+                    <div
+                      key={teamId}
+                      className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => navigateTo('team-detail', { teamId })}
+                        className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
+                      >
+                        {team?.crestUrl ? (
+                          <img src={team.crestUrl} alt={team.name} className="w-8 h-8 object-contain shrink-0" />
+                        ) : (
+                          <div className="w-8 h-8 rounded-full bg-[#008F72]/15 text-[#008F72] flex items-center justify-center text-xs font-black shrink-0">
+                            {(team?.code || team?.name || teamId).slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            {team?.name || teamId}
+                          </div>
+                          {team?.country && (
+                            <div className="text-[11px] text-slate-500 truncate">{team.country}</div>
+                          )}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleFollowTeam(teamId)}
+                        className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-red-50 hover:text-red-600 hover:border-red-200 cursor-pointer shrink-0"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className="bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700 rounded-2xl p-6 space-y-5 shadow-xs">
+            <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+              <Globe className="w-4 h-4 text-[#008F72]" /> Favourite National Teams ({favNatIds.length})
+            </h2>
+
+            {favNatIds.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                No national teams followed yet.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {favNatIds.map((teamId) => {
+                  const team = footballApi.getTeamById(teamId);
+                  return (
+                    <div
+                      key={teamId}
+                      className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => navigateTo('team-detail', { teamId })}
+                        className="text-left min-w-0 cursor-pointer"
+                      >
+                        <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          {team?.name || teamId}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleFollowNationalTeam(teamId)}
+                        className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-red-50 hover:text-red-600 hover:border-red-200 cursor-pointer shrink-0"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* SECTION: SAVED MATCHES */}
+      {accountSection === 'saved-matches' && (
+        <section className="bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700 rounded-2xl p-6 space-y-5 shadow-xs">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+              <Bookmark className="w-4 h-4 text-[#008F72]" /> Saved Matches ({savedMatchIds.length})
+            </h2>
+            <button
+              type="button"
+              onClick={() => navigateTo('matches')}
+              className="text-xs font-bold text-[#008F72] hover:underline inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>Browse Live Scores</span>
+              <ExternalLink className="w-3 h-3" />
+            </button>
+          </div>
+
+          {savedMatchIds.length === 0 ? (
+            <div className="p-6 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-3">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                You haven&apos;t saved any matches yet. Bookmark fixtures to revisit them quickly here.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigateTo('matches')}
+                className="px-4 py-2 rounded-xl bg-[#008F72] hover:bg-[#006B57] text-white text-xs font-bold cursor-pointer"
+              >
+                Explore Matches
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {savedMatchIds.map((matchId) => {
+                const match = footballApi.getMatchById(matchId);
+                return (
+                  <div
+                    key={matchId}
+                    className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('match-centre', { matchId })}
+                      className="text-left min-w-0 flex-1 cursor-pointer"
+                    >
+                      {match ? (
+                        <>
+                          <div className="text-[11px] font-semibold text-[#008F72] truncate">
+                            {match.competitionName}
+                          </div>
+                          <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5 truncate">
+                            {match.homeTeam.name} vs {match.awayTeam.name}
+                          </div>
+                          <div className="text-xs text-slate-500 font-mono mt-0.5">
+                            {match.status}
+                            {typeof match.homeScore === 'number' && typeof match.awayScore === 'number'
+                              ? ` · ${match.homeScore} - ${match.awayScore}`
+                              : ''}
+                          </div>
+                        </>
+                      ) : (
+                        <div className="text-xs font-mono text-slate-700 dark:text-slate-300 truncate">
+                          Match ID: {matchId}
+                        </div>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleBookmarkMatch(matchId)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-red-50 hover:text-red-600 hover:border-red-200 cursor-pointer shrink-0 self-start sm:self-center"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* SECTION: SETTINGS */}
+      {accountSection === 'settings' && (
+        <div className="space-y-6">
+          {/* 1. Account Information */}
+          <section className="bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xs">
+            <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+              <User className="w-4 h-4 text-[#008F72]" /> Account Information
+            </h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-0.5">
+                <span className="text-slate-500 font-semibold">Email Address</span>
+                <div className="font-bold text-slate-900 dark:text-white break-all">{effectiveEmail}</div>
+                <div className="pt-1 flex items-center gap-2">
+                  {firebaseUser.emailVerified ? (
+                    <span className="inline-flex items-center gap-1 text-[#008F72] font-bold">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Email verified
+                    </span>
+                  ) : (
+                    <>
+                      <span className="inline-flex items-center gap-1 text-amber-600 font-bold">
+                        <AlertTriangle className="w-3.5 h-3.5" /> Not verified
+                      </span>
+                      {authProvider === 'email' && (
+                        <button
+                          type="button"
+                          onClick={resendVerificationEmail}
+                          className="text-[#008F72] font-bold hover:underline cursor-pointer"
+                        >
+                          Resend link
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-1">
+                <span className="text-slate-500 font-semibold">Authentication Provider</span>
+                <div className="font-bold text-slate-900 dark:text-white">
+                  {authProvider === 'google' ? 'Google Sign-In' : 'Email & Password'}
+                </div>
+                <div className="text-slate-500">Member since {memberSince}</div>
+              </div>
+            </div>
+          </section>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* 2. Profile Preferences */}
+            <section className="bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700 rounded-2xl p-5 space-y-5 shadow-xs">
+              <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                <Globe className="w-4 h-4 text-[#008F72]" /> Profile Preferences
+              </h2>
+
+              <form onSubmit={handleSaveName} className="space-y-2">
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+                  Display name
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    maxLength={80}
+                    className="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#008F72]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingName}
+                    className="px-4 py-2 rounded-xl bg-[#008F72] hover:bg-[#006B57] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {savingName ? 'Saving...' : 'Save'}
+                  </button>
+                </div>
+              </form>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+                  Preferred Football Category
+                </label>
+                <CategoryFilterBar value={preferredCategory} onChange={setPreferredCategory} compact />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400">
+                  Kickoff Timezone
+                </label>
+                <select
+                  value={preferredTimezone}
+                  onChange={(e) => setPreferredTimezone(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#008F72]"
+                >
+                  {COMMON_TIMEZONES.map((tz) => (
+                    <option key={tz.value} value={tz.value}>
+                      {tz.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </section>
+
+            {/* 3. Membership Status */}
+            <section className="bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700 rounded-2xl p-5 space-y-4 shadow-xs flex flex-col justify-between">
+              <div className="space-y-3">
+                <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                  <Crown className="w-4 h-4 text-[#FFB800]" /> Membership Status
+                </h2>
+
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">Current Plan:</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {isAdFree ? 'FootBuzz Plus' : 'Free'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">Status:</span>
+                    <span className="font-mono font-bold text-[#008F72]">
+                      {subscription?.status || 'FREE'}
+                    </span>
+                  </div>
+                  {subscription?.expiresAt && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500">Expires:</span>
+                      <span className="font-mono text-slate-700 dark:text-slate-300">
+                        {new Date(subscription.expiresAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                  )}
+                  <div className="text-[11px] text-slate-500 pt-1 border-t border-slate-200 dark:border-slate-700">
+                    Payments and checkout are currently disabled.
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSubModalOpen(true)}
+                className="w-full py-2.5 rounded-xl bg-[#081521] hover:bg-slate-900 text-[#FFB800] text-xs font-bold transition-colors cursor-pointer"
+              >
+                {isAdFree ? 'Manage FootBuzz Plus' : 'View FootBuzz Plus Details'}
+              </button>
+            </section>
+
+            {/* 4. Notification Preferences */}
+            <section className="bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700 rounded-2xl p-5 space-y-3 shadow-xs">
+              <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                <Bell className="w-4 h-4 text-[#008F72]" /> Notification Preferences
+              </h2>
+              {(
+                [
+                  ['goals', 'Goal Alerts'],
+                  ['redCards', 'Red Cards'],
+                  ['fullTime', 'Full-Time Results'],
+                  ['kickoffSoon', 'Kickoff Reminders'],
+                  ['favoriteTeamOnly', 'Favourite Teams Only'],
+                ] as const
+              ).map(([key, label]) => (
+                <label
+                  key={key}
+                  className="flex items-center justify-between py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+                >
+                  <span>{label}</span>
+                  <input
+                    type="checkbox"
+                    checked={notificationPreferences[key]}
+                    onChange={(e) => updateNotificationPreferences({ [key]: e.target.checked })}
+                    className="w-4 h-4 accent-[#008F72]"
+                  />
+                </label>
+              ))}
+            </section>
+
+            {/* 5. Privacy Settings */}
+            <section className="bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700 rounded-2xl p-5 space-y-4 shadow-xs">
+              <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
+                <Shield className="w-4 h-4 text-[#008F72]" /> Privacy Settings
+              </h2>
+              <div className="space-y-1">
+                <label className="flex items-center justify-between py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <span>Allow non-intrusive sponsored placements</span>
+                  <input
+                    type="checkbox"
+                    checked={privacySettings.adConsent}
+                    onChange={(e) => updatePrivacySettings({ adConsent: e.target.checked })}
+                    className="w-4 h-4 accent-[#008F72]"
+                  />
+                </label>
+                <label className="flex items-center justify-between py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <span>Basic anonymized analytics consent</span>
+                  <input
+                    type="checkbox"
+                    checked={privacySettings.analyticsConsent}
+                    onChange={(e) => updatePrivacySettings({ analyticsConsent: e.target.checked })}
+                    className="w-4 h-4 accent-[#008F72]"
+                  />
+                </label>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigateTo('contact')}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#008F72] hover:underline cursor-pointer"
+                >
+                  <HelpCircle className="w-4 h-4" />
+                  <span>Support & Contact</span>
+                </button>
+
+                {!confirmDelete ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 text-xs font-bold cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Account</span>
+                  </button>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {deleteError && <span className="text-xs text-red-600">{deleteError}</span>}
+                    <button
+                      type="button"
+                      onClick={handleDelete}
+                      className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Confirm Delete
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmDelete(false);
+                        setDeleteError('');
+                        addToast('Cancelled', 'Your account was not deleted.', 'INFO');
+                      }}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-bold cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+
+          {/* 6. Log Out — visually separated at bottom of Settings */}
+          <div className="mt-8 pt-6 border-t-2 border-slate-200 dark:border-slate-700">
+            <section className="bg-white dark:bg-[#0d1f2f] border border-red-200 dark:border-red-900/60 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+              <div>
+                <h2 className="text-sm font-black text-slate-900 dark:text-white">
+                  Sign out of this device
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Logging out clears your active session data from this browser. Your saved account data remains safely synced.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 shrink-0"
+              >
+                {loggingOut ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
+                <span>{loggingOut ? 'Logging Out...' : 'Log Out'}</span>
+              </button>
+            </section>
+          </div>
+        </div>
+      )}
+
       <SubscriptionPlansModal isOpen={subModalOpen} onClose={() => setSubModalOpen(false)} />
     </div>
   );

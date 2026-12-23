@@ -9,11 +9,13 @@ import { Trophy, Globe, Search, Filter, ArrowRight, ShieldCheck, CheckCircle2 } 
 import { useApp } from '../../context/AppContext';
 import { OFFICIAL_PROVIDER_COMPETITIONS, ProviderCompetition } from '../../services/espnCompetitionService';
 
+import { CategoryFilterBar } from '../common/CategoryFilterBar';
+import { matchesCategoryFilter } from '../../utils/footballClassification';
+
 export const CompetitionsPage: React.FC = () => {
-  const { navigateTo, setSelectedLeagueFilter } = useApp();
+  const { navigateTo, setSelectedLeagueFilter, preferredCategory, setPreferredCategory } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRegion, setSelectedRegion] = useState<string>('all');
-  const [selectedGender, setSelectedGender] = useState<string>('all');
 
   const regions = ['all', 'Asia', 'Europe', 'South America', 'North America', 'Africa', 'International'];
 
@@ -21,7 +23,7 @@ export const CompetitionsPage: React.FC = () => {
     if (selectedRegion !== 'all' && comp.region.toLowerCase() !== selectedRegion.toLowerCase()) {
       return false;
     }
-    if (selectedGender !== 'all' && comp.gender.toLowerCase() !== selectedGender.toLowerCase()) {
+    if (!matchesCategoryFilter(comp.gender.toUpperCase(), preferredCategory)) {
       return false;
     }
     if (searchQuery.trim()) {
@@ -90,16 +92,8 @@ export const CompetitionsPage: React.FC = () => {
             ))}
           </div>
 
-          {/* Gender Filter */}
-          <select
-            value={selectedGender}
-            onChange={(e) => setSelectedGender(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none cursor-pointer shrink-0"
-          >
-            <option value="all">All Genders</option>
-            <option value="Men">Men's Competitions</option>
-            <option value="Women">Women's Competitions</option>
-          </select>
+          {/* Football Category Filter */}
+          <CategoryFilterBar value={preferredCategory} onChange={setPreferredCategory} compact />
         </div>
       </div>
 

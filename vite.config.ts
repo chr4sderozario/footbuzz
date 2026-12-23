@@ -316,6 +316,8 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          navigateFallbackDenylist: [/^\/api/, /^\/founder/, /^\/acknowledgements/],
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         },
         devOptions: {
           enabled: false,
@@ -325,6 +327,15 @@ export default defineConfig(() => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
+      },
+    },
+    build: {
+      rollupOptions: {
+        input: {
+          main: path.resolve(__dirname, 'index.html'),
+          founder: path.resolve(__dirname, 'founder/index.html'),
+          acknowledgements: path.resolve(__dirname, 'acknowledgements/index.html'),
+        },
       },
     },
     server: {

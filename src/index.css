@@ -5,14 +5,28 @@
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
+
+    /* FootBuzz 2.0 Brand Colour System */
+    --fb-emerald: #008F72;
+    --fb-emerald-deep: #006B57;
+    --fb-navy: #081521;
+    --fb-live: #EF4444;
+    --fb-gold: #FFB800;
+    --fb-bg: #F3F5F7;
   }
 
   body {
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background-color: #f1f3f6;
-    color: #1e293b;
+    background-color: var(--fb-bg);
+    color: #0f172a;
+    overflow-x: hidden;
+  }
+
+  .dark body {
+    background-color: var(--fb-navy);
+    color: #f1f5f9;
   }
 
   h1, h2, h3, h4, h5, h6, .font-display {
@@ -51,9 +65,9 @@
   background: rgba(148, 163, 184, 0.6);
 }
 
-/* Football Grass Pitch Texture - Crisp Light/Emerald Mode */
+/* Football Grass Pitch Texture */
 .pitch-pattern {
-  background-color: #047857;
+  background-color: #006B57;
   background-image: repeating-linear-gradient(
     0deg,
     rgba(255, 255, 255, 0.06) 0px,
@@ -63,25 +77,60 @@
   );
 }
 
-/* Live pulse */
+/* Live pulse — reserved selectively for active match indicators & breaking news */
 @keyframes live-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(0.92); }
+  50% { opacity: 0.45; transform: scale(0.92); }
 }
 
 .animate-live {
   animation: live-pulse 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
-/* Cricbuzz-style emerald banner gradient */
+/* Lightweight score update flash */
+@keyframes score-flash {
+  0% { background-color: rgba(0, 143, 114, 0.22); }
+  100% { background-color: transparent; }
+}
+
+.animate-score-flash {
+  animation: score-flash 900ms ease-out;
+}
+
+/* Subtle skeleton shimmer */
+@keyframes fb-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.fb-skeleton {
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: fb-shimmer 1.4s ease-in-out infinite;
+}
+
+.dark .fb-skeleton {
+  background: linear-gradient(90deg, #132536 25%, #1d354c 50%, #132536 75%);
+  background-size: 200% 100%;
+}
+
+/* FootBuzz Brand Header Gradients */
 .bg-cricbuzz-header {
-  background: linear-gradient(180deg, #009270 0%, #027a5e 100%);
+  background: linear-gradient(180deg, #008F72 0%, #006B57 100%);
 }
 
 .bg-cricbuzz-subnav {
-  background-color: #028060;
+  background-color: #006B57;
 }
 
 * {
   -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-live,
+  .animate-score-flash,
+  .fb-skeleton {
+    animation: none !important;
+  }
 }

@@ -24,9 +24,12 @@ import {
 } from 'lucide-react';
 import { FootballNewsItem } from '../../types/football';
 import { useApp } from '../../context/AppContext';
+import { CategoryFilterBar } from '../common/CategoryFilterBar';
+import { AdSlot } from '../common/AdSlot';
+import { matchesCategoryFilter } from '../../utils/footballClassification';
 
 export const LightningNewsPage: React.FC = () => {
-  const { navigateTo, addToast } = useApp();
+  const { navigateTo, addToast, preferredCategory, setPreferredCategory } = useApp();
   const [articles, setArticles] = useState<FootballNewsItem[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -84,6 +87,9 @@ export const LightningNewsPage: React.FC = () => {
   const topFootballers = Array.from(footballersSet);
 
   const filteredArticles = articles.filter((a) => {
+    if (!matchesCategoryFilter(a.gender, preferredCategory)) {
+      return false;
+    }
     if (selectedFootballer !== 'all' && a.footballer !== selectedFootballer) {
       return false;
     }
@@ -146,6 +152,12 @@ export const LightningNewsPage: React.FC = () => {
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Category Filter + Non-intrusive Ad Slot */}
+      <div className="space-y-4">
+        <CategoryFilterBar value={preferredCategory} onChange={setPreferredCategory} />
+        <AdSlot placement="NEWS_INLINE" />
       </div>
 
       {/* FEATURED: Live 10-Second Auto-Popup Story Card */}

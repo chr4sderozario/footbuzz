@@ -1,0 +1,233 @@
+<!doctype html>
+<!-- FootBuzz.in | Founded and developed by John Christiano Rozario | 2026 -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <script>
+      (function() {
+        const _origConsoleError = console.error;
+        const _origConsoleWarn = console.warn;
+        console.error = function(...args) {
+          if (args.some(a => typeof a === 'string' && (a.includes('[vite]') || a.includes('WebSocket') || a.includes('ws://') || a.includes('wss://')))) {
+            return;
+          }
+          _origConsoleError.apply(console, args);
+        };
+        console.warn = function(...args) {
+          if (args.some(a => typeof a === 'string' && (a.includes('[vite]') || a.includes('WebSocket')))) {
+            return;
+          }
+          _origConsoleWarn.apply(console, args);
+        };
+        window.addEventListener('error', function(e) {
+          if (e.message && (e.message.includes('[vite]') || e.message.includes('WebSocket'))) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+          }
+        }, true);
+        window.addEventListener('unhandledrejection', function(e) {
+          if (e.reason && String(e.reason).includes('WebSocket')) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+          }
+        }, true);
+      })();
+    </script>
+    <title>John Christiano Rozario — Founder, AI Power User &amp; Developer of FootBuzz</title>
+    <meta name="description" content="Discover John Christiano Rozario, the founder and independent developer of FootBuzz.in, exploring artificial intelligence, entrepreneurship, technology and digital product development." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://footbuzz.in/founder" />
+
+    <!-- PWA & Mobile Web App Meta -->
+    <meta name="theme-color" content="#008F72" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="FootBuzz" />
+    <link rel="icon" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+
+    <!-- OpenGraph Social Cards -->
+    <meta property="og:type" content="profile" />
+    <meta property="og:url" content="https://footbuzz.in/founder" />
+    <meta property="og:title" content="John Christiano Rozario — Founder, AI Power User &amp; Developer of FootBuzz" />
+    <meta property="og:description" content="Discover John Christiano Rozario, the founder and independent developer of FootBuzz.in, exploring artificial intelligence, entrepreneurship, technology and digital product development." />
+    <meta property="og:site_name" content="FootBuzz" />
+    <meta property="og:image" content="https://footbuzz.in/favicon.png" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:url" content="https://footbuzz.in/founder" />
+    <meta name="twitter:title" content="John Christiano Rozario — Founder, AI Power User &amp; Developer of FootBuzz" />
+    <meta name="twitter:description" content="Discover John Christiano Rozario, the founder and independent developer of FootBuzz.in, exploring artificial intelligence, entrepreneurship, technology and digital product development." />
+    <meta name="twitter:image" content="https://footbuzz.in/favicon.png" />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..500&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Connected Schema.org Entity Graph (Person, Organization, WebSite, ProfilePage, BreadcrumbList) -->
+    <script id="footbuzz-founder-static-jsonld" type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Person",
+          "@id": "https://footbuzz.in/founder#person",
+          "name": "John Christiano Rozario",
+          "url": "https://footbuzz.in/founder",
+          "jobTitle": "Founder & Developer of FootBuzz",
+          "nationality": {
+            "@type": "Country",
+            "name": "India"
+          },
+          "worksFor": {
+            "@id": "https://footbuzz.in/#organization"
+          },
+          "knowsAbout": [
+            "Artificial intelligence",
+            "Web development",
+            "Entrepreneurship",
+            "Digital product development",
+            "Business strategy",
+            "Commerce and finance",
+            "Football",
+            "Creative technology"
+          ]
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://footbuzz.in/#organization",
+          "name": "FootBuzz",
+          "url": "https://footbuzz.in",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://footbuzz.in/favicon.png"
+          },
+          "foundingDate": "2026",
+          "founder": {
+            "@id": "https://footbuzz.in/founder#person"
+          }
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://footbuzz.in/#website",
+          "name": "FootBuzz",
+          "url": "https://footbuzz.in/",
+          "publisher": {
+            "@id": "https://footbuzz.in/#organization"
+          }
+        },
+        {
+          "@type": "ProfilePage",
+          "@id": "https://footbuzz.in/founder#webpage",
+          "url": "https://footbuzz.in/founder",
+          "name": "John Christiano Rozario — Founder, AI Power User & Developer of FootBuzz",
+          "description": "Discover John Christiano Rozario, the founder and independent developer of FootBuzz.in, exploring artificial intelligence, entrepreneurship, technology and digital product development.",
+          "inLanguage": "en",
+          "isPartOf": {
+            "@id": "https://footbuzz.in/#website"
+          },
+          "mainEntity": {
+            "@id": "https://footbuzz.in/founder#person"
+          },
+          "about": {
+            "@id": "https://footbuzz.in/founder#person"
+          },
+          "breadcrumb": {
+            "@id": "https://footbuzz.in/founder#breadcrumb"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://footbuzz.in/founder#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "FootBuzz",
+              "item": "https://footbuzz.in/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "John Christiano Rozario",
+              "item": "https://footbuzz.in/founder"
+            }
+          ]
+        }
+      ]
+    }
+    </script>
+  </head>
+  <body class="bg-[#FBF9F5] text-[#1C1917] antialiased selection:bg-emerald-500/20 selection:text-emerald-900">
+    <!-- Static crawlable HTML replaced smoothly upon React hydration -->
+    <div id="root">
+      <main style="max-width:760px;margin:0 auto;padding:48px 20px;font-family:system-ui,-apple-system,sans-serif;line-height:1.7;color:#1c1917;">
+        <p style="font-size:12px;letter-spacing:0.18em;color:#00745a;font-weight:600;">John Christiano Rozario</p>
+        <h1 style="font-size:40px;line-height:1.1;margin:8px 0;">John Christiano Rozario</h1>
+        <p><strong>Founder. Developer. AI Power User.</strong></p>
+        <h2>Turning midnight ideas into real digital experiences.</h2>
+        <p>John Christiano Rozario is the independent founder and developer behind FootBuzz.in, combining a passion for football, technology, entrepreneurship and artificial intelligence to transform ideas into functional digital products.</p>
+        <p><a href="/">Explore FootBuzz</a> &middot; <a href="/acknowledgements">Acknowledgements</a></p>
+
+        <section>
+          <h2>It All Started at 3 AM.</h2>
+          <p>FootBuzz didn't begin in a corporate office, a startup accelerator or a boardroom. It began in a bedroom.</p>
+          <p>At approximately 3 AM in 2026, John Christiano Rozario started experimenting with a simple idea: combining his enthusiasm for football with his growing interest in artificial intelligence and website development.</p>
+          <p>What began as a personal experiment gradually evolved into a functioning digital football platform through countless design decisions, technical problems, experiments, revisions and moments of learning.</p>
+          <p>By combining human creativity with modern AI-assisted development tools, John transformed an idea into FootBuzz.in — an independent website built around football information and digital experiences.</p>
+        </section>
+
+        <section>
+          <h2>About John</h2>
+          <p>John Christiano Rozario is an ambitious student developer from India interested in the intersection of technology, artificial intelligence, commerce and entrepreneurship. His approach combines creative thinking, product design, AI-assisted workflows, problem-solving, business strategy, iterative experimentation and continuous learning.</p>
+        </section>
+
+        <section>
+          <h2>Artificial Intelligence Is a Tool. Creativity Is the Direction.</h2>
+          <p>As an AI Power User, John uses artificial intelligence across idea generation, research, product planning, creative direction, AI-assisted development, debugging and testing, deployment and continuous improvement.</p>
+        </section>
+
+        <section>
+          <h2>Skills &amp; Interests</h2>
+          <ul>
+            <li>Artificial Intelligence</li>
+            <li>Web Development</li>
+            <li>Entrepreneurship</li>
+            <li>Product Design</li>
+            <li>Football</li>
+            <li>Commerce &amp; Finance</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>Founder Timeline</h2>
+          <ul>
+            <li>2026 — The Beginning</li>
+            <li>2026 — Building the Product</li>
+            <li>2026 — Going Live</li>
+            <li>2026 — Continuous Improvement</li>
+            <li>2027 — The Next Chapter (future ambition)</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>Featured Project: FootBuzz.in</h2>
+          <p>Independent Football Information Platform featuring live scores, fixture schedules, competition hubs, match centres, search, news and account-synced preferences.</p>
+          <p><a href="/">Visit FootBuzz</a></p>
+        </section>
+
+        <footer>
+          <p>&copy; 2026 FootBuzz. All rights reserved. Founded &amp; Developed by <a href="/founder">John Christiano Rozario</a> &middot; <a href="/acknowledgements">Acknowledgements</a> &middot; <a href="/contact">Contact</a> &middot; <a href="/privacy">Privacy Policy</a> &middot; <a href="/terms">Terms of Service</a></p>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,160 @@
+<!doctype html>
+<!-- FootBuzz.in | Founded and developed by John Christiano Rozario | 2026 -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <script>
+      (function() {
+        const _origConsoleError = console.error;
+        const _origConsoleWarn = console.warn;
+        console.error = function(...args) {
+          if (args.some(a => typeof a === 'string' && (a.includes('[vite]') || a.includes('WebSocket') || a.includes('ws://') || a.includes('wss://')))) {
+            return;
+          }
+          _origConsoleError.apply(console, args);
+        };
+        console.warn = function(...args) {
+          if (args.some(a => typeof a === 'string' && (a.includes('[vite]') || a.includes('WebSocket')))) {
+            return;
+          }
+          _origConsoleWarn.apply(console, args);
+        };
+        window.addEventListener('error', function(e) {
+          if (e.message && (e.message.includes('[vite]') || e.message.includes('WebSocket'))) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+          }
+        }, true);
+        window.addEventListener('unhandledrejection', function(e) {
+          if (e.reason && String(e.reason).includes('WebSocket')) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+          }
+        }, true);
+      })();
+    </script>
+    <title>The Technology Behind FootBuzz — Acknowledgements</title>
+    <meta name="description" content="Recognizing the platforms, data sources, developer ecosystems and open-source technologies that help power FootBuzz.in." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://footbuzz.in/acknowledgements" />
+
+    <meta name="theme-color" content="#008F72" />
+    <link rel="icon" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://footbuzz.in/acknowledgements" />
+    <meta property="og:title" content="The Technology Behind FootBuzz — Acknowledgements" />
+    <meta property="og:description" content="Recognizing the platforms, data sources, developer ecosystems and open-source technologies that help power FootBuzz.in." />
+    <meta property="og:site_name" content="FootBuzz" />
+    <meta property="og:image" content="https://footbuzz.in/favicon.png" />
+
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:url" content="https://footbuzz.in/acknowledgements" />
+    <meta name="twitter:title" content="The Technology Behind FootBuzz — Acknowledgements" />
+    <meta name="twitter:description" content="Recognizing the platforms, data sources, developer ecosystems and open-source technologies that help power FootBuzz.in." />
+    <meta name="twitter:image" content="https://footbuzz.in/favicon.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..500&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script id="footbuzz-ack-static-jsonld" type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://footbuzz.in/#organization",
+          "name": "FootBuzz",
+          "url": "https://footbuzz.in",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://footbuzz.in/favicon.png"
+          },
+          "foundingDate": "2026",
+          "founder": {
+            "@type": "Person",
+            "@id": "https://footbuzz.in/founder#person",
+            "name": "John Christiano Rozario",
+            "url": "https://footbuzz.in/founder"
+          }
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://footbuzz.in/#website",
+          "name": "FootBuzz",
+          "url": "https://footbuzz.in/",
+          "publisher": {
+            "@id": "https://footbuzz.in/#organization"
+          }
+        },
+        {
+          "@type": "WebPage",
+          "@id": "https://footbuzz.in/acknowledgements#webpage",
+          "url": "https://footbuzz.in/acknowledgements",
+          "name": "The Technology Behind FootBuzz — Acknowledgements",
+          "description": "Recognizing the platforms, data sources, developer ecosystems and open-source technologies that help power FootBuzz.in.",
+          "inLanguage": "en",
+          "isPartOf": {
+            "@id": "https://footbuzz.in/#website"
+          },
+          "publisher": {
+            "@id": "https://footbuzz.in/#organization"
+          },
+          "breadcrumb": {
+            "@id": "https://footbuzz.in/acknowledgements#breadcrumb"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://footbuzz.in/acknowledgements#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "FootBuzz",
+              "item": "https://footbuzz.in/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Acknowledgements",
+              "item": "https://footbuzz.in/acknowledgements"
+            }
+          ]
+        }
+      ]
+    }
+    </script>
+  </head>
+  <body class="bg-[#FBF9F5] text-[#1C1917] antialiased selection:bg-emerald-500/20 selection:text-emerald-900">
+    <div id="root">
+      <main style="max-width:760px;margin:0 auto;padding:48px 20px;font-family:system-ui,-apple-system,sans-serif;line-height:1.7;color:#1c1917;">
+        <p style="font-size:12px;letter-spacing:0.18em;color:#00745a;font-weight:600;">FootBuzz Acknowledgements</p>
+        <h1 style="font-size:38px;line-height:1.15;margin:8px 0;">The Technology Behind FootBuzz</h1>
+        <p>FootBuzz is an independently developed project made possible through modern technology, developer resources, public documentation and the broader software development ecosystem.</p>
+        <ul>
+          <li><strong>Vercel</strong> — Deployment &amp; Hosting</li>
+          <li><strong>Google</strong> — Web Platform, Fonts &amp; Developer Ecosystem</li>
+          <li><strong>Firebase</strong> — Authentication &amp; Cloud Firestore</li>
+          <li><strong>OpenAI</strong> — Artificial Intelligence Ecosystem</li>
+          <li><strong>Football-Data.org</strong> — Optional Football Data Integration</li>
+          <li><strong>ESPN</strong> — Live Football Scoreboard &amp; News Feeds</li>
+          <li><strong>Google Search</strong> — Discoverability &amp; Indexing</li>
+          <li><strong>Google AdSense</strong> — Publisher Advertising Ecosystem (live ads disabled by default; approval not claimed)</li>
+          <li><strong>Open-Source Community</strong> — React, TypeScript, Vite, Tailwind CSS, Express, Motion, Lucide, vite-plugin-pwa and canvas-confetti</li>
+        </ul>
+        <p>FootBuzz is an independent project. Acknowledged organizations remain independent third parties, and their inclusion does not imply sponsorship, endorsement or affiliation.</p>
+        <footer>
+          <p>&copy; 2026 FootBuzz. All rights reserved. Founded &amp; Developed by <a href="/founder">John Christiano Rozario</a> &middot; <a href="/contact">Contact</a> &middot; <a href="/privacy">Privacy Policy</a> &middot; <a href="/terms">Terms of Service</a></p>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

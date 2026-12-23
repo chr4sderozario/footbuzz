@@ -7,6 +7,13 @@
 
 import { Match, MatchStatus } from '../types/football.js';
 import { isNationalTeam } from '../utils/flagUtils.js';
+import {
+  classifyFootballCategory,
+  deduplicateMatches,
+  normalizeMatchStatus,
+  resolveCompetitionCategory,
+  resolveCompetitionName,
+} from '../utils/footballClassification.js';
 
 export function isValidEspnMatch(m: any): boolean {
   if (!m) return false;
@@ -94,15 +101,22 @@ export function parseEspnEvent(ev: any, fallbackDateStr?: string): Match | null 
 
   const rawDateStr = ev.date || comp.date || fallbackDateStr || new Date().toISOString();
   const eventDateObj = new Date(rawDateStr);
-  const eventDateStr = !isNaN(eventDateObj.getTime())
+  const hasValidDate = !isNaN(eventDateObj.getTime());
+  const eventDateStr = hasValidDate
     ? eventDateObj.toISOString().split('T')[0]
     : (fallbackDateStr || new Date().toISOString().split('T')[0]);
-  const eventTimeStr = !isNaN(eventDateObj.getTime())
-    ? eventDateObj.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
-    : '19:00';
+  const eventTimeStr = hasValidDate
+    ? eventDateObj.toISOString().slice(11, 16)
+    : '00:00';
+  const kickoffTimestamp = hasValidDate ? eventDateObj.getTime() : undefined;
 
-  const leagueName = ev.league?.name || comp.league?.name || ev.season?.displayName || 'International Friendly';
-  const leagueCode = ev.league?.slug || ev.league?.id || 'soccer-league';
+  const leagueCode = String(ev.league?.slug || comp.league?.slug || ev.league?.id || 'soccer-league');
+  const leagueName = resolveCompetitionName(
+    ev.league?.name,
+    comp.league?.name,
+    ev.season?.displayName,
+    leagueCode
+  );
 
   // Parse goal events, cards, and substitutions
   const events: any[] = [];
@@ -146,34 +160,68 @@ export function parseEspnEvent(ev: any, fallbackDateStr?: string): Match | null 
     }
   }
 
-  // Parse Boxscore Statistics (possession, shots, fouls, corners, cards, offsides, saves)
+  // Parse Boxscore Statistics ONLY when verified provider stats exist (never fabricate 50/50)
   let statistics: any = undefined;
   const boxTeams = ev.boxscore?.teams || comp.boxscore?.teams;
   if (Array.isArray(boxTeams) && boxTeams.length >= 2) {
     const homeBox = boxTeams.find((b: any) => String(b.team?.id) === String(homeComp.team.id)) || boxTeams[0];
     const awayBox = boxTeams.find((b: any) => String(b.team?.id) === String(awayComp.team.id)) || boxTeams[1];
 
-    const getStat = (box: any, name: string): number => {
+    const getStat = (box: any, name: string): number | null => {
       const s = (box.statistics || []).find((item: any) => item.name === name || item.label?.toLowerCase() === name.toLowerCase());
-      if (!s) return 0;
-      const num = parseFloat(String(s.displayValue || s.value || '0').replace('%', ''));
-      return isNaN(num) ? 0 : num;
+      if (!s || s.displayValue === undefined || s.displayValue === '') return null;
+      const num = parseFloat(String(s.displayValue ?? s.value).replace('%', ''));
+      return isNaN(num) ? null : num;
     };
 
     const homePoss = getStat(homeBox, 'possessionPct');
     const awayPoss = getStat(awayBox, 'possessionPct');
+    const homeShots = getStat(homeBox, 'totalShots') ?? getStat(homeBox, 'shots');
+    const awayShots = getStat(awayBox, 'totalShots') ?? getStat(awayBox, 'shots');
+    const homeSot = getStat(homeBox, 'shotsOnTarget');
+    const awaySot = getStat(awayBox, 'shotsOnTarget');
+    const homeFouls = getStat(homeBox, 'foulsCommitted');
+    const awayFouls = getStat(awayBox, 'foulsCommitted');
+    const homeCorners = getStat(homeBox, 'wonCorners');
+    const awayCorners = getStat(awayBox, 'wonCorners');
+    const homeYellow = getStat(homeBox, 'yellowCards');
+    const awayYellow = getStat(awayBox, 'yellowCards');
+    const homeRed = getStat(homeBox, 'redCards');
+    const awayRed = getStat(awayBox, 'redCards');
+    const homeOff = getStat(homeBox, 'offsides');
+    const awayOff = getStat(awayBox, 'offsides');
+    const homeSaves = getStat(homeBox, 'saves');
+    const awaySaves = getStat(awayBox, 'saves');
 
-    statistics = {
-      possession: [homePoss || (awayPoss ? 100 - awayPoss : 50), awayPoss || (homePoss ? 100 - homePoss : 50)],
-      shotsTotal: [getStat(homeBox, 'totalShots') || getStat(homeBox, 'shots'), getStat(awayBox, 'totalShots') || getStat(awayBox, 'shots')],
-      shotsOnTarget: [getStat(homeBox, 'shotsOnTarget'), getStat(awayBox, 'shotsOnTarget')],
-      fouls: [getStat(homeBox, 'foulsCommitted'), getStat(awayBox, 'foulsCommitted')],
-      corners: [getStat(homeBox, 'wonCorners'), getStat(awayBox, 'wonCorners')],
-      yellowCards: [getStat(homeBox, 'yellowCards'), getStat(awayBox, 'yellowCards')],
-      redCards: [getStat(homeBox, 'redCards'), getStat(awayBox, 'redCards')],
-      offsides: [getStat(homeBox, 'offsides'), getStat(awayBox, 'offsides')],
-      saves: [getStat(homeBox, 'saves'), getStat(awayBox, 'saves')],
-    };
+    const hasRealStats = [
+      homePoss,
+      awayPoss,
+      homeShots,
+      awayShots,
+      homeSot,
+      awaySot,
+      homeFouls,
+      awayFouls,
+      homeCorners,
+      awayCorners,
+    ].some((v) => v !== null && v > 0);
+
+    if (hasRealStats) {
+      statistics = {
+        possession: [
+          homePoss ?? (awayPoss !== null ? Math.max(0, 100 - awayPoss) : 0),
+          awayPoss ?? (homePoss !== null ? Math.max(0, 100 - homePoss) : 0),
+        ],
+        shotsTotal: [homeShots ?? 0, awayShots ?? 0],
+        shotsOnTarget: [homeSot ?? 0, awaySot ?? 0],
+        fouls: [homeFouls ?? 0, awayFouls ?? 0],
+        corners: [homeCorners ?? 0, awayCorners ?? 0],
+        yellowCards: [homeYellow ?? 0, awayYellow ?? 0],
+        redCards: [homeRed ?? 0, awayRed ?? 0],
+        offsides: [homeOff ?? 0, awayOff ?? 0],
+        saves: [homeSaves ?? 0, awaySaves ?? 0],
+      };
+    }
   }
 
   // Parse Lineups from Rosters
@@ -226,18 +274,36 @@ export function parseEspnEvent(ev: any, fallbackDateStr?: string): Match | null 
   const homeIsNational = isNationalTeam(homeTeamName, homeComp.team.location, homeComp.team.isNational);
   const awayIsNational = isNationalTeam(awayTeamName, awayComp.team.location, awayComp.team.isNational);
 
+  const competitionCategory = resolveCompetitionCategory(
+    leagueName,
+    leagueCode,
+    homeIsNational,
+    awayIsNational
+  );
+  const gender = classifyFootballCategory({
+    competitionSlug: leagueCode,
+    competitionName: leagueName,
+    homeTeamName,
+    awayTeamName,
+    explicitGender: ev.league?.gender || comp.league?.gender,
+  });
+  const statusNormalized = normalizeMatchStatus(status);
+
   return {
     id: fullId,
     providerMatchId,
     competitionId: `comp-${leagueCode}`,
     competitionName: leagueName,
-    competitionCategory: homeIsNational || awayIsNational ? 'international' : 'league',
+    competitionCategory,
     competitionEmblem: ev.league?.logos?.[0]?.href || undefined,
+    gender,
+    statusNormalized,
+    kickoffTimestamp,
     season: String(ev.season?.year || new Date().getFullYear()),
     round: comp.round ? `Round ${comp.round}` : undefined,
     date: eventDateStr,
     time: eventTimeStr,
-    timezone: 'Local',
+    timezone: 'UTC',
     status,
     minute,
     homeTeam: {
@@ -326,23 +392,39 @@ export async function fetchEspnMultiLeagueMatches(dateStr: string): Promise<Matc
   yesterdayObj.setDate(yesterdayObj.getDate() - 1);
   const yesterdayStr = yesterdayObj.toISOString().split('T')[0];
 
-  const leagueSlugs = ['all', 'eng.1', 'esp.1', 'uefa.champions', 'ind.1', 'ger.1', 'ita.1', 'fra.1', 'fifa.friendly'];
+  const leagueSlugs = [
+    'all',
+    'eng.1',
+    'esp.1',
+    'uefa.champions',
+    'ind.1',
+    'ger.1',
+    'ita.1',
+    'fra.1',
+    'fifa.friendly',
+    'eng.w.1',
+    'usa.nwsl',
+    'esp.w.1',
+    'uefa.wchampions',
+    'fifa.wwc',
+    'fifa.u20',
+  ];
 
   const [todayResults, yesterdayResults] = await Promise.all([
     Promise.all(leagueSlugs.map((slug) => fetchEspnProviderMatches(targetDate, slug))),
-    Promise.all(['all', 'fifa.friendly', 'ind.1'].map((slug) => fetchEspnProviderMatches(yesterdayStr, slug))),
+    Promise.all(['all', 'fifa.friendly', 'ind.1', 'eng.w.1', 'usa.nwsl'].map((slug) => fetchEspnProviderMatches(yesterdayStr, slug))),
   ]);
 
-  const pool = new Map<string, Match>();
+  const combined: Match[] = [];
   for (const list of [...todayResults, ...yesterdayResults]) {
     for (const m of list) {
       if (isValidEspnMatch(m)) {
-        pool.set(m.id, m);
+        combined.push(m);
       }
     }
   }
 
-  return Array.from(pool.values());
+  return deduplicateMatches(combined);
 }
 
 /**

@@ -5,6 +5,7 @@
  */
 
 import { FootballNewsItem } from '../types/football.js';
+import { classifyFootballCategory } from '../utils/footballClassification.js';
 
 // Prominent footballer names for tagging top footballer news
 const TOP_FOOTBALLERS = [
@@ -46,6 +47,8 @@ export async function fetchVerifiedFootballNews(limit: number = 40): Promise<Foo
     const urls = [
       `https://site.api.espn.com/apis/site/v2/sports/soccer/all/news?limit=${limit}`,
       `https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/news?limit=15`,
+      `https://site.api.espn.com/apis/site/v2/sports/soccer/eng.w.1/news?limit=10`,
+      `https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/news?limit=10`,
     ];
 
     const responses = await Promise.all(
@@ -84,6 +87,12 @@ export async function fetchVerifiedFootballNews(limit: number = 40): Promise<Foo
           const rawImg = a.images?.[0]?.url || a.images?.[0]?.href || undefined;
           const rawLink = a.links?.web?.href || a.link || `https://www.espn.com/soccer/story/_/id/${id}`;
 
+          const categorySlug = a.categories?.find((c: any) => c.type === 'league')?.slug || '';
+          const gender = classifyFootballCategory({
+            competitionSlug: categorySlug,
+            headline: combinedText,
+          });
+
           newsList.push({
             id,
             headline,
@@ -92,7 +101,8 @@ export async function fetchVerifiedFootballNews(limit: number = 40): Promise<Foo
             imageUrl: rawImg,
             url: rawLink,
             byline: a.byline || 'ESPN Football Telemetry',
-            category: footballer ? 'Top Footballer' : (a.type || 'Breaking Football'),
+            category: footballer ? 'Top Footballer' : (gender === 'WOMEN' ? "Women's Football" : (a.type || 'Breaking Football')),
+            gender,
             footballer,
           });
         }

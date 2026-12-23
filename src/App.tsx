@@ -4,7 +4,7 @@
  * FootBuzz Main Application Root
  */
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
@@ -34,6 +34,20 @@ import { FootBuzzLiveModeModal } from './components/matches/FootBuzzLiveModeModa
 import { LightningNewsPage } from './components/news/LightningNewsPage';
 import { TournamentCountdownsPage } from './components/competitions/TournamentCountdownsPage';
 import { WomensFootballPage } from './components/womens/WomensFootballPage';
+import { FounderPage } from './components/founder/FounderPage';
+import { AcknowledgementsPage } from './components/founder/AcknowledgementsPage';
+import { ContactPage } from './components/common/ContactPage';
+import { LegalPage } from './components/common/LegalPage';
+import {
+  HOME_SEO,
+  FOUNDER_SEO,
+  ACKNOWLEDGEMENTS_SEO,
+  CONTACT_SEO,
+  PRIVACY_SEO,
+  TERMS_SEO,
+  applyClientSeo,
+  syncFounderJsonLd,
+} from './utils/founderSeo';
 
 import { footballApi } from './services/footballApi';
 
@@ -46,6 +60,29 @@ const MainContent: React.FC = () => {
     selectedCompetitionId,
     selectedConceptId,
   } = useApp();
+
+  // Keep document title, canonical, OpenGraph, and structured data aligned with the active view
+  useEffect(() => {
+    if (currentTab === 'founder') {
+      applyClientSeo(FOUNDER_SEO);
+      syncFounderJsonLd(true, 'founder');
+    } else if (currentTab === 'acknowledgements') {
+      applyClientSeo(ACKNOWLEDGEMENTS_SEO);
+      syncFounderJsonLd(true, 'acknowledgements');
+    } else if (currentTab === 'contact') {
+      applyClientSeo(CONTACT_SEO);
+      syncFounderJsonLd(false);
+    } else if (currentTab === 'privacy') {
+      applyClientSeo(PRIVACY_SEO);
+      syncFounderJsonLd(false);
+    } else if (currentTab === 'terms') {
+      applyClientSeo(TERMS_SEO);
+      syncFounderJsonLd(false);
+    } else {
+      applyClientSeo(HOME_SEO);
+      syncFounderJsonLd(false);
+    }
+  }, [currentTab]);
 
   // Render view based on active navigation tab
   return (
@@ -77,25 +114,62 @@ const MainContent: React.FC = () => {
       {currentTab === 'tournament-countdowns' && <TournamentCountdownsPage />}
       {currentTab === 'womens-football' && <WomensFootballPage />}
       {currentTab === 'account' && <AccountPage />}
+      {currentTab === 'founder' && <FounderPage />}
+      {currentTab === 'acknowledgements' && <AcknowledgementsPage />}
+      {currentTab === 'contact' && <ContactPage />}
+      {currentTab === 'privacy' && <LegalPage variant="privacy" />}
+      {currentTab === 'terms' && <LegalPage variant="terms" />}
     </main>
+  );
+};
+
+const AppShell: React.FC = () => {
+  const { currentTab } = useApp();
+  const [skipIntroOnArrival] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const clean = window.location.pathname.replace(/\/+$/, '') || '/';
+      return (
+        clean === '/founder' ||
+        clean === '/acknowledgements' ||
+        clean === '/contact' ||
+        clean === '/privacy' ||
+        clean === '/terms' ||
+        clean === '/account' ||
+        clean === '/profile' ||
+        clean === '/favourite-teams' ||
+        clean === '/saved-matches' ||
+        clean === '/settings'
+      );
+    }
+    return false;
+  });
+  const isEditorialView =
+    currentTab === 'founder' ||
+    currentTab === 'acknowledgements' ||
+    currentTab === 'contact' ||
+    currentTab === 'privacy' ||
+    currentTab === 'terms';
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#f1f3f6] text-slate-900 selection:bg-emerald-500/30 selection:text-emerald-900 transition-colors">
+      {!skipIntroOnArrival && <IntroVideoOverlay />}
+      <Header />
+      {!isEditorialView && <LiveScoreTicker />}
+      <MainContent />
+      <Footer />
+      <MobileBottomNav />
+      <ToastContainer />
+      <AuthModal />
+      <IntroModal />
+      <FootBuzzLiveModeModal />
+    </div>
   );
 };
 
 export default function App() {
   return (
     <AppProvider>
-      <div className="min-h-screen flex flex-col bg-[#f1f3f6] text-slate-900 selection:bg-emerald-500/30 selection:text-emerald-900 transition-colors">
-        <IntroVideoOverlay />
-        <Header />
-        <LiveScoreTicker />
-        <MainContent />
-        <Footer />
-        <MobileBottomNav />
-        <ToastContainer />
-        <AuthModal />
-        <IntroModal />
-        <FootBuzzLiveModeModal />
-      </div>
+      <AppShell />
     </AppProvider>
   );
 }

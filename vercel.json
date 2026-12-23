@@ -26,6 +26,22 @@
       "destination": "/api/health.ts"
     },
     {
+      "source": "/founder",
+      "destination": "/founder/index.html"
+    },
+    {
+      "source": "/founder/",
+      "destination": "/founder/index.html"
+    },
+    {
+      "source": "/acknowledgements",
+      "destination": "/acknowledgements/index.html"
+    },
+    {
+      "source": "/acknowledgements/",
+      "destination": "/acknowledgements/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

@@ -6,6 +6,7 @@
  */
 
 import { Match, MatchEvent, MatchMoodType } from '../types/football';
+import { formatKickoffTime } from './footballClassification';
 
 /**
  * Feature 9: Match Mood Visual Identity based on REAL match metadata.
@@ -73,7 +74,12 @@ export function getMatchMood(match: Match): {
 /**
  * Feature 10: Live Kickoff Countdown for Upcoming Matches.
  */
-export function getMatchCountdown(dateStr: string, timeStr: string): {
+export function getMatchCountdown(
+  dateStr: string,
+  timeStr: string,
+  kickoffTimestamp?: number,
+  timezone?: string
+): {
   text: string;
   isUpcoming: boolean;
   hours: number;
@@ -81,11 +87,17 @@ export function getMatchCountdown(dateStr: string, timeStr: string): {
   totalMinutes: number;
 } {
   try {
-    const [hours, mins] = (timeStr || '19:00').split(':').map((v) => parseInt(v, 10) || 0);
-    const matchDate = new Date(`${dateStr}T${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:00`);
+    let targetMs = kickoffTimestamp;
+    if (!targetMs || Number.isNaN(targetMs)) {
+      const [hours, mins] = (timeStr || '19:00').split(':').map((v) => parseInt(v, 10) || 0);
+      const iso = timezone === 'UTC'
+        ? `${dateStr}T${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:00Z`
+        : `${dateStr}T${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:00`;
+      targetMs = new Date(iso).getTime();
+    }
 
-    const diffMs = matchDate.getTime() - Date.now();
-    if (diffMs <= 0) {
+    const diffMs = targetMs - Date.now();
+    if (isNaN(diffMs) || diffMs <= 0) {
       return { text: 'Kickoff Imminent', isUpcoming: false, hours: 0, minutes: 0, totalMinutes: 0 };
     }
 
@@ -149,7 +161,7 @@ export function calculateMatchActivity(
 /**
  * Feature 28: Shareable match scorecard summary.
  */
-export function generateMatchShareText(match: Match): string {
+export function generateMatchShareText(match: Match, preferredTimezone?: string): string {
   const isFinished = match.status === 'FINISHED';
   const isLive = match.status === 'LIVE' || match.status === 'HT';
 
@@ -159,7 +171,7 @@ export function generateMatchShareText(match: Match): string {
   } else if (isLive) {
     statusText = `LIVE (${match.minute || ''}'): ${match.homeTeam.name} ${match.score.home ?? 0} – ${match.score.away ?? 0} ${match.awayTeam.name}`;
   } else {
-    statusText = `${match.homeTeam.name} vs ${match.awayTeam.name} · Kickoff ${match.time} (${match.date})`;
+    statusText = `${match.homeTeam.name} vs ${match.awayTeam.name} · Kickoff ${formatKickoffTime(match, preferredTimezone)} (${match.date})`;
   }
 
   return `⚽ ${statusText}\n🏆 ${match.competitionName} · ${match.venue || 'Stadium'}\n⚡ Live match centre on FootBuzz: ${typeof window !== 'undefined' ? window.location.origin : ''}`;

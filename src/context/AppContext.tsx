@@ -1,10 +1,45 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
+ * FootBuzz 2.0 Application Context
+ * - Real Firebase Authentication (Google Sign-In + Email/Password)
+ * - Firestore persistence for authenticated users (/users/{uid})
+ * - Local storage persistence for guest preferences
+ * - Server-authoritative FootBuzz Plus subscription status
  */
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { UserProfile, InAppNotification } from '../types/football';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signOut,
+  deleteUser,
+  type User as FirebaseUser,
+} from 'firebase/auth';
+import {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  serverTimestamp,
+} from 'firebase/firestore';
+import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  UserProfile,
+  InAppNotification,
+  GlobalGenderFilter,
+  SubscriptionRecord,
+} from '../types/football';
+import { getBrowserTimezone } from '../utils/footballClassification';
+import { fetchSubscriptionStatus } from '../services/subscriptionService';
+
+export type AccountSection = 'profile' | 'favourite-teams' | 'saved-matches' | 'settings';
 
 export type NavTab =
   | 'home'
@@ -25,7 +60,76 @@ export type NavTab =
   | 'competition-detail'
   | 'concept-detail'
   | 'match-comparison'
-  | 'player-comparison';
+  | 'player-comparison'
+  | 'founder'
+  | 'acknowledgements'
+  | 'contact'
+  | 'privacy'
+  | 'terms';
+
+const ACCOUNT_SECTION_PATHS: Record<AccountSection, string> = {
+  profile: '/profile',
+  'favourite-teams': '/favourite-teams',
+  'saved-matches': '/saved-matches',
+  settings: '/settings',
+};
+
+function resolveAccountSectionFromPathname(pathname: string): AccountSection {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/favourite-teams') return 'favourite-teams';
+  if (clean === '/saved-matches') return 'saved-matches';
+  if (clean === '/settings') return 'settings';
+  return 'profile';
+}
+
+function isAccountPath(pathname: string): boolean {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  return (
+    clean === '/account' ||
+    clean === '/profile' ||
+    clean === '/favourite-teams' ||
+    clean === '/saved-matches' ||
+    clean === '/settings'
+  );
+}
+
+function resolveTabFromPathname(pathname: string): NavTab {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/founder') return 'founder';
+  if (clean === '/acknowledgements') return 'acknowledgements';
+  if (clean === '/contact') return 'contact';
+  if (clean === '/privacy') return 'privacy';
+  if (clean === '/terms') return 'terms';
+  if (isAccountPath(clean)) return 'account';
+  return 'home';
+}
+
+function isStandaloneEditorialPath(pathname: string): boolean {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  return (
+    clean === '/founder' ||
+    clean === '/acknowledgements' ||
+    clean === '/contact' ||
+    clean === '/privacy' ||
+    clean === '/terms'
+  );
+}
+
+export function getUserInitials(name?: string | null, email?: string | null): string {
+  const cleanName = (name || '').trim();
+  if (cleanName) {
+    const parts = cleanName.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    }
+    return cleanName.slice(0, 2).toUpperCase();
+  }
+  const cleanEmail = (email || '').trim();
+  if (cleanEmail) {
+    return cleanEmail[0].toUpperCase();
+  }
+  return 'FB';
+}
 
 export interface ToastMessage {
   id: string;
@@ -35,20 +139,118 @@ export interface ToastMessage {
   timestamp: number;
 }
 
+interface GuestPreferences {
+  favoriteTeamIds: string[];
+  favoriteNationalTeamIds: string[];
+  favoritePlayerIds: string[];
+  favoriteCompetitionIds: string[];
+  favoriteMatchIds: string[];
+  preferredCategory: GlobalGenderFilter;
+  preferredTimezone: string;
+  privacySettings: {
+    adConsent: boolean;
+    analyticsConsent: boolean;
+  };
+}
+
+const DEFAULT_GUEST_PREFS: GuestPreferences = {
+  favoriteTeamIds: [],
+  favoriteNationalTeamIds: [],
+  favoritePlayerIds: [],
+  favoriteCompetitionIds: [],
+  favoriteMatchIds: [],
+  preferredCategory: 'ALL',
+  preferredTimezone: getBrowserTimezone(),
+  privacySettings: {
+    adConsent: true,
+    analyticsConsent: true,
+  },
+};
+
+const DEFAULT_NOTIFICATION_SETTINGS = {
+  matchStart: true,
+  goals: true,
+  redCards: true,
+  fullTime: true,
+  favoriteTeamOnly: false,
+};
+
+function readGuestPrefs(): GuestPreferences {
+  if (typeof window === 'undefined') return DEFAULT_GUEST_PREFS;
+  try {
+    const raw = localStorage.getItem('footbuzz_guest_prefs');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        favoriteTeamIds: Array.isArray(parsed.favoriteTeamIds) ? parsed.favoriteTeamIds : [],
+        favoriteNationalTeamIds: Array.isArray(parsed.favoriteNationalTeamIds) ? parsed.favoriteNationalTeamIds : [],
+        favoritePlayerIds: Array.isArray(parsed.favoritePlayerIds) ? parsed.favoritePlayerIds : [],
+        favoriteCompetitionIds: Array.isArray(parsed.favoriteCompetitionIds) ? parsed.favoriteCompetitionIds : [],
+        favoriteMatchIds: Array.isArray(parsed.favoriteMatchIds) ? parsed.favoriteMatchIds : [],
+        preferredCategory: ['ALL', 'MEN', 'WOMEN', 'YOUTH', 'UNCLASSIFIED'].includes(parsed.preferredCategory)
+          ? parsed.preferredCategory
+          : 'ALL',
+        preferredTimezone: typeof parsed.preferredTimezone === 'string' && parsed.preferredTimezone
+          ? parsed.preferredTimezone
+          : getBrowserTimezone(),
+        privacySettings: {
+          adConsent: parsed.privacySettings?.adConsent !== false,
+          analyticsConsent: parsed.privacySettings?.analyticsConsent !== false,
+        },
+      };
+    }
+  } catch {
+    // ignore corrupt storage
+  }
+  return DEFAULT_GUEST_PREFS;
+}
+
+function writeGuestPrefs(prefs: GuestPreferences) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem('footbuzz_guest_prefs', JSON.stringify(prefs));
+  } catch {
+    // ignore storage quota
+  }
+}
+
 interface AppContextType {
   theme: 'dark' | 'light';
   setTheme: (t: 'dark' | 'light') => void;
   toggleTheme: () => void;
 
+  // Auth & Profile
   user: UserProfile | null;
+  firebaseUser: FirebaseUser | null;
+  authReady: boolean;
   isLoggedIn: boolean;
-  login: (email: string, name?: string, avatarUrl?: string, provider?: 'email' | 'google') => void;
-  logout: () => void;
-  updateUserProfile: (updates: Partial<UserProfile>) => void;
-  deleteAccount: () => void;
+  signInWithGoogle: () => Promise<void>;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
+  registerWithEmail: (name: string, email: string, password: string) => Promise<void>;
+  sendResetEmail: (email: string) => Promise<void>;
+  resendVerificationEmail: () => Promise<void>;
+  logout: () => Promise<void>;
+  updateUserProfile: (updates: Partial<UserProfile>) => Promise<void>;
+  deleteAccount: () => Promise<void>;
+
+  // Subscription (server-authoritative)
+  subscription: SubscriptionRecord | null;
+  isAdFree: boolean;
+  refreshSubscription: () => Promise<void>;
+  setSubscriptionState: (sub: SubscriptionRecord | null) => void;
+
+  // Global Category, Timezone & Privacy Preferences (works for guests too!)
+  preferredCategory: GlobalGenderFilter;
+  setPreferredCategory: (cat: GlobalGenderFilter) => void;
+  preferredTimezone: string;
+  setPreferredTimezone: (tz: string) => void;
+  privacySettings: { adConsent: boolean; analyticsConsent: boolean };
+  updatePrivacySettings: (updates: Partial<{ adConsent: boolean; analyticsConsent: boolean }>) => void;
 
   // Navigation State
   currentTab: NavTab;
+  accountSection: AccountSection;
+  setAccountSection: (section: AccountSection) => void;
   navigateTo: (tab: NavTab, params?: Record<string, any>) => void;
   selectedMatchId: string | null;
   selectedTeamId: string | null;
@@ -58,13 +260,15 @@ interface AppContextType {
   compareMatchIds: [string, string] | null;
   comparePlayerIds: [string, string] | null;
 
-  // Favorites & Followed
+  // Favorites & Followed (saved to Firestore when logged in, localStorage for guests)
   isTeamFollowed: (teamId: string) => boolean;
+  isNationalTeamFollowed: (teamId: string) => boolean;
   isPlayerFollowed: (playerId: string) => boolean;
   isCompetitionFollowed: (compId: string) => boolean;
   isMatchBookmarked: (matchId: string) => boolean;
   isMatchFollowed: (matchId: string) => boolean;
   toggleFollowTeam: (teamId: string) => void;
+  toggleFollowNationalTeam: (teamId: string) => void;
   toggleFollowPlayer: (playerId: string) => void;
   toggleFollowCompetition: (compId: string) => void;
   toggleBookmarkMatch: (matchId: string) => void;
@@ -87,9 +291,17 @@ interface AppContextType {
     fullTime: boolean;
     lineups: boolean;
     kickoffSoon: boolean;
+    favoriteTeamOnly: boolean;
   };
   updateNotificationPreferences: (
-    prefs: Partial<{ goals: boolean; redCards: boolean; fullTime: boolean; lineups: boolean; kickoffSoon: boolean }>
+    prefs: Partial<{
+      goals: boolean;
+      redCards: boolean;
+      fullTime: boolean;
+      lineups: boolean;
+      kickoffSoon: boolean;
+      favoriteTeamOnly: boolean;
+    }>
   ) => void;
 
   // Real Data Freshness & Live Ticker
@@ -114,35 +326,40 @@ interface AppContextType {
   selectedLeagueFilter: string;
   setSelectedLeagueFilter: (league: string) => void;
 
-  // Auth modal
+  // Modals
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
-
-  // Intro modal
   introModalOpen: boolean;
   setIntroModalOpen: (open: boolean) => void;
 }
 
-const DEFAULT_USER: UserProfile = {
-  id: 'usr-default',
-  email: 'football.fan@footbuzz.app',
-  name: 'Alex Sterling',
-  avatarUrl: '',
-  favoriteTeamIds: ['team-mohunbagan', 'team-mancity', 'team-realmadrid'],
-  favoritePlayerIds: ['player-petratos', 'player-haaland', 'player-yamal'],
-  favoriteCompetitionIds: ['comp-isl', 'comp-pl', 'comp-laliga'],
-  favoriteMatchIds: ['match-live-isl-mbsg-mcfc', 'match-live-intl-bra-esp'],
-  notificationSettings: {
-    matchStart: true,
-    goals: true,
-    redCards: true,
-    fullTime: true,
-    favoriteTeamOnly: false,
-  },
-  joinedDate: '2026-01-15',
-};
-
 const AppContext = createContext<AppContextType | undefined>(undefined);
+
+function mapFirebaseErrorMessage(err: any): string {
+  const code = err?.code || '';
+  if (code === 'auth/operation-not-allowed') {
+    return 'Email/Password sign-in is not yet enabled in Firebase Console. Please use Google Sign-In or enable Email/Password under Firebase Console → Authentication → Sign-in method.';
+  }
+  if (code === 'auth/email-already-in-use') {
+    return 'An account with this email already exists. Try signing in instead.';
+  }
+  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+    return 'Invalid email or password.';
+  }
+  if (code === 'auth/weak-password') {
+    return 'Password should be at least 6 characters long.';
+  }
+  if (code === 'auth/popup-closed-by-user') {
+    return 'Sign-in window was closed before finishing.';
+  }
+  if (code === 'auth/popup-blocked') {
+    return 'Sign-in popup was blocked by your browser. Please allow popups for this site.';
+  }
+  if (code === 'auth/requires-recent-login') {
+    return 'For security, please sign out and sign back in before deleting your account.';
+  }
+  return err?.message || 'Authentication failed. Please try again.';
+}
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<'dark' | 'light'>(() => {
@@ -153,32 +370,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return 'light';
   });
 
-  const [user, setUser] = useState<UserProfile | null>(() => {
-    if (typeof window !== 'undefined') {
-      const savedUser = localStorage.getItem('footbuzz_user');
-      if (savedUser) {
-        try {
-          const parsed = JSON.parse(savedUser);
-          if (
-            parsed &&
-            parsed.id &&
-            parsed.id !== 'usr-default' &&
-            parsed.email !== 'football.fan@footbuzz.app'
-          ) {
-            return parsed;
-          } else {
-            localStorage.removeItem('footbuzz_user');
-          }
-        } catch (e) {
-          return null;
-        }
-      }
-    }
-    return null; // From first: strictly logged out
-  });
+  const [guestPrefs, setGuestPrefs] = useState<GuestPreferences>(() => readGuestPrefs());
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [subscription, setSubscription] = useState<SubscriptionRecord | null>(null);
 
-  const [currentTab, setCurrentTab] = useState<NavTab>('home');
-  const [selectedMatchId, setSelectedMatchId] = useState<string | null>('match-live-mci-ars');
+  const [currentTab, setCurrentTab] = useState<NavTab>(() => {
+    if (typeof window !== 'undefined') {
+      return resolveTabFromPathname(window.location.pathname);
+    }
+    return 'home';
+  });
+  const [accountSection, setAccountSectionState] = useState<AccountSection>(() => {
+    if (typeof window !== 'undefined') {
+      return resolveAccountSectionFromPathname(window.location.pathname);
+    }
+    return 'profile';
+  });
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [selectedCompetitionId, setSelectedCompetitionId] = useState<string | null>(null);
@@ -188,110 +398,606 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [selectedLeagueFilter, setSelectedLeagueFilter] = useState<string>('all');
-  const [authModalOpen, setAuthModalOpen] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const hasUser = localStorage.getItem('footbuzz_user');
-      const isGuest = localStorage.getItem('footbuzz_guest');
-      return !hasUser && !isGuest;
-    }
-    return false;
-  });
+  const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [introModalOpen, setIntroModalOpen] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
+      if (isStandaloneEditorialPath(window.location.pathname) || isAccountPath(window.location.pathname)) return false;
       const seen = localStorage.getItem('footbuzz_intro_seen');
       return seen !== 'true';
     }
     return false;
   });
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const guestPrefsRef = useRef(guestPrefs);
+  guestPrefsRef.current = guestPrefs;
+  const pendingDisplayNameRef = useRef<string | null>(null);
+  const profileDocExistsRef = useRef<string | null>(null);
+  const currentTabRef = useRef<NavTab>(currentTab);
+  currentTabRef.current = currentTab;
 
+  const addToast = useCallback((title: string, description: string, type: ToastMessage['type'] = 'INFO') => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [{ id, title, description, type, timestamp: Date.now() }, ...prev.slice(0, 4)]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4500);
+  }, []);
+
+  const removeToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Persist theme
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    if (theme === 'dark') root.classList.add('dark');
+    else root.classList.remove('dark');
     localStorage.setItem('footbuzz_theme', theme);
   }, [theme]);
 
+  // Persist guest preferences locally
   useEffect(() => {
-    if (user) {
-      localStorage.setItem('footbuzz_user', JSON.stringify(user));
-    } else {
+    writeGuestPrefs(guestPrefs);
+  }, [guestPrefs]);
+
+  // Clean up any legacy mock user entry from FootBuzz 1.0
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
       localStorage.removeItem('footbuzz_user');
     }
-  }, [user]);
+  }, []);
 
-  const setTheme = (t: 'dark' | 'light') => {
-    setThemeState(t);
-  };
+  // Build an immediate UserProfile directly from the authenticated FirebaseUser so UI never stalls
+  const buildProfileFromAuth = useCallback((fbUser: FirebaseUser): UserProfile => {
+    const provider: 'google' | 'email' = fbUser.providerData.some((p) => p.providerId === 'google.com')
+      ? 'google'
+      : 'email';
+    const gp = guestPrefsRef.current;
+    const rawName = pendingDisplayNameRef.current || fbUser.displayName || fbUser.email?.split('@')[0] || 'Football Fan';
+    const creationIso = fbUser.metadata?.creationTime
+      ? new Date(fbUser.metadata.creationTime).toISOString().split('T')[0]
+      : new Date().toISOString().split('T')[0];
 
-  const toggleTheme = () => {
-    setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  };
-
-  const login = (
-    email: string,
-    name?: string,
-    avatarUrl?: string,
-    provider: 'email' | 'google' = 'email'
-  ) => {
-    const trimmedEmail = email.trim() || 'fan@footbuzz.app';
-    const cleanName = (name && name.trim()) || trimmedEmail.split('@')[0] || 'Football Fan';
-    const newUser: UserProfile = {
-      id: `usr-${Date.now()}`,
-      email: trimmedEmail,
-      name: cleanName,
-      avatarUrl: avatarUrl || '',
+    return {
+      id: fbUser.uid,
+      email: fbUser.email || '',
+      name: rawName.trim().slice(0, 80) || 'Football Fan',
+      avatarUrl: fbUser.photoURL || '',
       authProvider: provider,
-      favoriteTeamIds: ['team-mancity', 'team-realmadrid', 'team-mohunbagan'],
-      favoritePlayerIds: ['player-haaland', 'player-yamal'],
-      favoriteCompetitionIds: ['comp-isl', 'comp-pl', 'comp-ucl'],
-      favoriteMatchIds: [],
-      notificationSettings: {
-        matchStart: true,
-        goals: true,
-        redCards: true,
-        fullTime: true,
-        favoriteTeamOnly: false,
+      emailVerified: fbUser.emailVerified,
+      favoriteTeamIds: gp.favoriteTeamIds.slice(0, 50),
+      favoriteNationalTeamIds: gp.favoriteNationalTeamIds.slice(0, 30),
+      favoritePlayerIds: gp.favoritePlayerIds.slice(0, 50),
+      favoriteCompetitionIds: gp.favoriteCompetitionIds.slice(0, 40),
+      favoriteMatchIds: gp.favoriteMatchIds.slice(0, 50),
+      preferredCategory: gp.preferredCategory,
+      preferredTimezone: gp.preferredTimezone.slice(0, 64) || 'UTC',
+      notificationSettings: { ...DEFAULT_NOTIFICATION_SETTINGS },
+      privacySettings: {
+        adConsent: gp.privacySettings.adConsent !== false,
+        analyticsConsent: gp.privacySettings.analyticsConsent !== false,
       },
-      joinedDate: new Date().toISOString().split('T')[0],
+      joinedDate: creationIso,
     };
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('footbuzz_user', JSON.stringify(newUser));
-      localStorage.removeItem('footbuzz_guest');
+  }, []);
+
+  const toFirestoreTimestampDateString = (value: any, fallback: string): string => {
+    if (value && typeof value.toDate === 'function') {
+      try {
+        return value.toDate().toISOString().split('T')[0];
+      } catch {
+        return fallback;
+      }
     }
-    setUser(newUser);
-    setAuthModalOpen(false);
-    addToast(
-      provider === 'google' ? 'Google Account Connected' : 'Welcome to FootBuzz',
-      `Signed in as ${newUser.name}`,
-      'SUCCESS'
-    );
-  };
-
-  const logout = () => {
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('footbuzz_user');
+    if (typeof value === 'string' && value.length >= 10) {
+      return value.slice(0, 10);
     }
-    setUser(null);
-    addToast('Signed Out', 'You have been logged out of FootBuzz.', 'INFO');
+    return fallback;
   };
 
-  const updateUserProfile = (updates: Partial<UserProfile>) => {
-    setUser((prev) => (prev ? { ...prev, ...updates } : null));
-    addToast('Profile Updated', 'Your preferences have been saved.', 'SUCCESS');
+  // Load or initialize Firestore user profile using the EXACT schema required by firestore.rules
+  const syncProfileFromFirestore = useCallback(async (fbUser: FirebaseUser) => {
+    const fallbackProfile = buildProfileFromAuth(fbUser);
+    if (!db) {
+      setUser(fallbackProfile);
+      return;
+    }
+
+    const userRef = doc(db, 'users', fbUser.uid);
+    const provider: 'google' | 'email' = fbUser.providerData.some((p) => p.providerId === 'google.com')
+      ? 'google'
+      : 'email';
+
+    try {
+      const snap = await getDoc(userRef);
+      if (snap.exists()) {
+        profileDocExistsRef.current = fbUser.uid;
+        const data = snap.data();
+        const notifSettings = {
+          matchStart: data.notificationSettings?.matchStart !== false,
+          goals: data.notificationSettings?.goals !== false,
+          redCards: data.notificationSettings?.redCards !== false,
+          fullTime: data.notificationSettings?.fullTime !== false,
+          favoriteTeamOnly: Boolean(data.notificationSettings?.favoriteTeamOnly),
+        };
+        const profile: UserProfile = {
+          id: fbUser.uid,
+          email: fbUser.email || String(data.email || ''),
+          name: String(
+            pendingDisplayNameRef.current ||
+              data.displayName ||
+              fbUser.displayName ||
+              fbUser.email?.split('@')[0] ||
+              'Football Fan'
+          )
+            .trim()
+            .slice(0, 80),
+          avatarUrl: fbUser.photoURL || '',
+          authProvider: provider,
+          emailVerified: fbUser.emailVerified,
+          favoriteTeamIds: Array.isArray(data.favoriteTeamIds) ? data.favoriteTeamIds.slice(0, 50) : [],
+          favoriteNationalTeamIds: Array.isArray(data.favoriteNationalTeamIds)
+            ? data.favoriteNationalTeamIds.slice(0, 30)
+            : [],
+          favoritePlayerIds: Array.isArray(data.favoritePlayerIds) ? data.favoritePlayerIds.slice(0, 50) : [],
+          favoriteCompetitionIds: Array.isArray(data.favoriteCompetitionIds)
+            ? data.favoriteCompetitionIds.slice(0, 40)
+            : [],
+          favoriteMatchIds: Array.isArray(data.favoriteMatchIds) ? data.favoriteMatchIds.slice(0, 50) : [],
+          preferredCategory: ['ALL', 'MEN', 'WOMEN', 'YOUTH', 'UNCLASSIFIED'].includes(data.preferredCategory)
+            ? data.preferredCategory
+            : 'ALL',
+          preferredTimezone:
+            typeof data.preferredTimezone === 'string' && data.preferredTimezone.trim()
+              ? data.preferredTimezone.trim().slice(0, 64)
+              : getBrowserTimezone().slice(0, 64),
+          notificationSettings: notifSettings,
+          privacySettings: {
+            adConsent: data.privacySettings?.adConsent !== false,
+            analyticsConsent: data.privacySettings?.analyticsConsent !== false,
+          },
+          joinedDate: toFirestoreTimestampDateString(data.createdAt, fallbackProfile.joinedDate),
+          updatedAt: toFirestoreTimestampDateString(data.updatedAt, new Date().toISOString().split('T')[0]),
+        };
+        // Ignore stale sync if user signed out or switched accounts mid-flight
+        if (auth?.currentUser?.uid === fbUser.uid) {
+          setUser(profile);
+          setNotificationPreferences((prev) => ({
+            ...prev,
+            goals: notifSettings.goals,
+            redCards: notifSettings.redCards,
+            fullTime: notifSettings.fullTime,
+            kickoffSoon: notifSettings.matchStart,
+            favoriteTeamOnly: notifSettings.favoriteTeamOnly,
+          }));
+        }
+      } else {
+        const gp = guestPrefsRef.current;
+        const cleanEmail = (fbUser.email || '').trim().slice(0, 254);
+        const cleanDisplayName = fallbackProfile.name.trim().slice(0, 80) || 'Football Fan';
+        const cleanTimezone = (gp.preferredTimezone || getBrowserTimezone() || 'UTC').trim().slice(0, 64);
+
+        const newDocPayload = {
+          uid: fbUser.uid,
+          displayName: cleanDisplayName,
+          email: cleanEmail,
+          authProvider: provider,
+          preferredCategory: ['ALL', 'MEN', 'WOMEN', 'YOUTH', 'UNCLASSIFIED'].includes(gp.preferredCategory)
+            ? gp.preferredCategory
+            : 'ALL',
+          preferredTimezone: cleanTimezone,
+          favoriteTeamIds: gp.favoriteTeamIds.filter((s) => typeof s === 'string').slice(0, 50),
+          favoriteNationalTeamIds: gp.favoriteNationalTeamIds.filter((s) => typeof s === 'string').slice(0, 30),
+          favoritePlayerIds: gp.favoritePlayerIds.filter((s) => typeof s === 'string').slice(0, 50),
+          favoriteCompetitionIds: gp.favoriteCompetitionIds.filter((s) => typeof s === 'string').slice(0, 40),
+          favoriteMatchIds: gp.favoriteMatchIds.filter((s) => typeof s === 'string').slice(0, 50),
+          notificationSettings: { ...DEFAULT_NOTIFICATION_SETTINGS },
+          privacySettings: {
+            adConsent: Boolean(gp.privacySettings.adConsent !== false),
+            analyticsConsent: Boolean(gp.privacySettings.analyticsConsent !== false),
+          },
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+
+        if (cleanEmail.length >= 3) {
+          try {
+            await setDoc(userRef, newDocPayload);
+            profileDocExistsRef.current = fbUser.uid;
+          } catch (writeErr) {
+            console.error('Firestore profile create failed (keeping Auth session active):', {
+              operationType: OperationType.CREATE,
+              path: `users/${fbUser.uid}`,
+              error: writeErr instanceof Error ? writeErr.message : String(writeErr),
+            });
+          }
+        }
+        if (auth?.currentUser?.uid === fbUser.uid) {
+          setUser({
+            ...fallbackProfile,
+            name: cleanDisplayName,
+            email: cleanEmail,
+          });
+        }
+      }
+    } catch (readErr) {
+      // NEVER throw out of onAuthStateChanged — keep real Firebase Auth session intact
+      console.error('Firestore profile read failed (keeping Auth session active):', {
+        operationType: OperationType.GET,
+        path: `users/${fbUser.uid}`,
+        error: readErr instanceof Error ? readErr.message : String(readErr),
+      });
+      if (auth?.currentUser?.uid === fbUser.uid) {
+        setUser((prev) => (prev?.id === fbUser.uid ? prev : fallbackProfile));
+      }
+    }
+  }, [buildProfileFromAuth]);
+
+  const refreshSubscription = useCallback(async () => {
+    if (!auth?.currentUser) {
+      setSubscription(null);
+      return;
+    }
+    const sub = await fetchSubscriptionStatus();
+    if (auth?.currentUser) {
+      setSubscription(sub);
+    }
+  }, []);
+
+  // Subscribe to real Firebase Auth state (single source of truth)
+  useEffect(() => {
+    if (!auth) {
+      setAuthReady(true);
+      return;
+    }
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      setFirebaseUser(fbUser);
+      if (fbUser) {
+        setUser((prev) => (prev?.id === fbUser.uid ? { ...prev, emailVerified: fbUser.emailVerified, avatarUrl: fbUser.photoURL || prev.avatarUrl } : buildProfileFromAuth(fbUser)));
+        setAuthReady(true);
+        void syncProfileFromFirestore(fbUser);
+        void refreshSubscription();
+      } else {
+        profileDocExistsRef.current = null;
+        pendingDisplayNameRef.current = null;
+        setUser(null);
+        setSubscription(null);
+        setNotifications([]);
+        setAuthReady(true);
+      }
+    });
+    return () => unsub();
+  }, [buildProfileFromAuth, syncProfileFromFirestore, refreshSubscription]);
+
+  // History popstate support for /founder, /contact, and account routes
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const pathname = window.location.pathname;
+      setCurrentTab(resolveTabFromPathname(pathname));
+      if (isAccountPath(pathname)) {
+        setAccountSectionState(resolveAccountSectionFromPathname(pathname));
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Persist partial updates using EXACT allowed keys and bounds from firestore.rules
+  const persistUserPatch = useCallback(async (patch: Record<string, any>) => {
+    const current = auth?.currentUser;
+    if (!current || !db) return;
+    const sanitized: Record<string, any> = {};
+
+    if (typeof patch.displayName === 'string' && patch.displayName.trim()) {
+      sanitized.displayName = patch.displayName.trim().slice(0, 80);
+    } else if (typeof patch.name === 'string' && patch.name.trim()) {
+      sanitized.displayName = patch.name.trim().slice(0, 80);
+    }
+    if (['ALL', 'MEN', 'WOMEN', 'YOUTH', 'UNCLASSIFIED'].includes(patch.preferredCategory)) {
+      sanitized.preferredCategory = patch.preferredCategory;
+    }
+    if (typeof patch.preferredTimezone === 'string' && patch.preferredTimezone.trim()) {
+      sanitized.preferredTimezone = patch.preferredTimezone.trim().slice(0, 64);
+    }
+    if (Array.isArray(patch.favoriteTeamIds)) {
+      sanitized.favoriteTeamIds = patch.favoriteTeamIds.filter((s: unknown) => typeof s === 'string').slice(0, 50);
+    }
+    if (Array.isArray(patch.favoriteNationalTeamIds)) {
+      sanitized.favoriteNationalTeamIds = patch.favoriteNationalTeamIds.filter((s: unknown) => typeof s === 'string').slice(0, 30);
+    }
+    if (Array.isArray(patch.favoritePlayerIds)) {
+      sanitized.favoritePlayerIds = patch.favoritePlayerIds.filter((s: unknown) => typeof s === 'string').slice(0, 50);
+    }
+    if (Array.isArray(patch.favoriteCompetitionIds)) {
+      sanitized.favoriteCompetitionIds = patch.favoriteCompetitionIds.filter((s: unknown) => typeof s === 'string').slice(0, 40);
+    }
+    if (Array.isArray(patch.favoriteMatchIds)) {
+      sanitized.favoriteMatchIds = patch.favoriteMatchIds.filter((s: unknown) => typeof s === 'string').slice(0, 50);
+    }
+    if (patch.notificationSettings && typeof patch.notificationSettings === 'object') {
+      sanitized.notificationSettings = {
+        matchStart: Boolean(patch.notificationSettings.matchStart),
+        goals: Boolean(patch.notificationSettings.goals),
+        redCards: Boolean(patch.notificationSettings.redCards),
+        fullTime: Boolean(patch.notificationSettings.fullTime),
+        favoriteTeamOnly: Boolean(patch.notificationSettings.favoriteTeamOnly),
+      };
+    }
+    if (patch.privacySettings && typeof patch.privacySettings === 'object') {
+      sanitized.privacySettings = {
+        adConsent: Boolean(patch.privacySettings.adConsent),
+        analyticsConsent: Boolean(patch.privacySettings.analyticsConsent),
+      };
+    }
+
+    if (Object.keys(sanitized).length === 0) return;
+
+    const uid = current.uid;
+    const userRef = doc(db, 'users', uid);
+    try {
+      await updateDoc(userRef, {
+        ...sanitized,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      console.error('Firestore profile update failed:', {
+        operationType: OperationType.UPDATE,
+        path: `users/${uid}`,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }, []);
+
+  // --- Auth Actions ---
+  const signInWithGoogle = async () => {
+    if (!auth) throw new Error('Firebase Auth is not initialized.');
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      setFirebaseUser(cred.user);
+      setUser((prev) => (prev?.id === cred.user.uid ? prev : buildProfileFromAuth(cred.user)));
+      setAuthReady(true);
+      setAuthModalOpen(false);
+      addToast('Signed In with Google', `Welcome, ${cred.user.displayName || cred.user.email}`, 'SUCCESS');
+    } catch (err: any) {
+      throw new Error(mapFirebaseErrorMessage(err));
+    }
   };
 
-  const deleteAccount = () => {
-    setUser(null);
-    setCurrentTab('home');
-    addToast('Account Deleted', 'All local personalized data has been reset.', 'ALERT');
+  const signInWithEmail = async (email: string, password: string) => {
+    if (!auth) throw new Error('Firebase Auth is not initialized.');
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+      setFirebaseUser(cred.user);
+      setUser((prev) => (prev?.id === cred.user.uid ? prev : buildProfileFromAuth(cred.user)));
+      setAuthReady(true);
+      setAuthModalOpen(false);
+      addToast('Welcome Back', `Signed in as ${cred.user.displayName || cred.user.email}`, 'SUCCESS');
+    } catch (err: any) {
+      throw new Error(mapFirebaseErrorMessage(err));
+    }
+  };
+
+  const registerWithEmail = async (name: string, email: string, password: string) => {
+    if (!auth) throw new Error('Firebase Auth is not initialized.');
+    const cleanName = name.trim().slice(0, 80);
+    pendingDisplayNameRef.current = cleanName || null;
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      if (cleanName) {
+        await updateProfile(cred.user, { displayName: cleanName });
+        await persistUserPatch({ displayName: cleanName });
+      }
+      setFirebaseUser(cred.user);
+      setUser((prev) =>
+        prev?.id === cred.user.uid
+          ? { ...prev, name: cleanName || prev.name }
+          : { ...buildProfileFromAuth(cred.user), name: cleanName || cred.user.email?.split('@')[0] || 'Football Fan' }
+      );
+      setAuthReady(true);
+      try {
+        await sendEmailVerification(cred.user);
+      } catch {
+        // non-fatal if verification email is throttled
+      }
+      setAuthModalOpen(false);
+      addToast('Account Created', 'Please check your inbox to verify your email address.', 'SUCCESS');
+    } catch (err: any) {
+      pendingDisplayNameRef.current = null;
+      throw new Error(mapFirebaseErrorMessage(err));
+    } finally {
+      pendingDisplayNameRef.current = null;
+    }
+  };
+
+  const sendResetEmail = async (email: string) => {
+    if (!auth) throw new Error('Firebase Auth is not initialized.');
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      addToast('Reset Email Sent', 'Check your inbox for password reset instructions.', 'SUCCESS');
+    } catch (err: any) {
+      throw new Error(mapFirebaseErrorMessage(err));
+    }
+  };
+
+  const resendVerificationEmail = async () => {
+    if (!auth?.currentUser) return;
+    try {
+      await sendEmailVerification(auth.currentUser);
+      addToast('Verification Sent', 'Check your email inbox to confirm your address.', 'SUCCESS');
+    } catch (err: any) {
+      addToast('Could Not Send', mapFirebaseErrorMessage(err), 'ALERT');
+    }
+  };
+
+  const logout = async () => {
+    if (!auth) return;
+    try {
+      await signOut(auth);
+      profileDocExistsRef.current = null;
+      pendingDisplayNameRef.current = null;
+      setFirebaseUser(null);
+      setUser(null);
+      setSubscription(null);
+      setNotifications([]);
+      setAuthModalOpen(false);
+      setAccountSectionState('profile');
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('footbuzz_user');
+      }
+      if (currentTabRef.current === 'account') {
+        setCurrentTab('home');
+        if (typeof window !== 'undefined') {
+          window.history.pushState({ tab: 'home' }, '', '/');
+        }
+      }
+      addToast('Signed Out', 'You have been signed out of FootBuzz.', 'INFO');
+    } catch (err: any) {
+      addToast('Sign Out Error', mapFirebaseErrorMessage(err), 'ALERT');
+    }
+  };
+
+  const updateUserProfile = async (updates: Partial<UserProfile>) => {
+    if (!auth?.currentUser) return;
+    const allowed: Record<string, any> = {};
+    if (typeof updates.name === 'string' && updates.name.trim()) {
+      allowed.name = updates.name.trim().slice(0, 80);
+    }
+    if (Array.isArray(updates.favoriteTeamIds)) allowed.favoriteTeamIds = updates.favoriteTeamIds.slice(0, 50);
+    if (Array.isArray(updates.favoriteNationalTeamIds)) allowed.favoriteNationalTeamIds = updates.favoriteNationalTeamIds.slice(0, 30);
+    if (Array.isArray(updates.favoritePlayerIds)) allowed.favoritePlayerIds = updates.favoritePlayerIds.slice(0, 50);
+    if (Array.isArray(updates.favoriteCompetitionIds)) allowed.favoriteCompetitionIds = updates.favoriteCompetitionIds.slice(0, 40);
+    if (Array.isArray(updates.favoriteMatchIds)) allowed.favoriteMatchIds = updates.favoriteMatchIds.slice(0, 50);
+    if (updates.preferredCategory) allowed.preferredCategory = updates.preferredCategory;
+    if (updates.preferredTimezone) allowed.preferredTimezone = updates.preferredTimezone.slice(0, 64);
+    if (updates.notificationSettings) allowed.notificationSettings = updates.notificationSettings;
+    if (updates.privacySettings) allowed.privacySettings = updates.privacySettings;
+
+    setUser((prev) => (prev ? { ...prev, ...allowed } : prev));
+    if (allowed.name && auth?.currentUser) {
+      try {
+        await updateProfile(auth.currentUser, { displayName: allowed.name });
+      } catch {
+        // ignore profile displayName error
+      }
+    }
+    await persistUserPatch(allowed);
+    addToast('Profile Updated', 'Your settings have been saved.', 'SUCCESS');
+  };
+
+  const deleteAccount = async () => {
+    const current = auth?.currentUser;
+    if (!current) return;
+    if (db) {
+      try {
+        await deleteDoc(doc(db, 'users', current.uid));
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, `users/${current.uid}`);
+      }
+    }
+    try {
+      await deleteUser(current);
+      profileDocExistsRef.current = null;
+      setFirebaseUser(null);
+      setUser(null);
+      setSubscription(null);
+      setNotifications([]);
+      setCurrentTab('home');
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('footbuzz_user');
+        window.history.pushState({ tab: 'home' }, '', '/');
+      }
+      addToast('Account Deleted', 'Your account and saved profile have been permanently deleted.', 'ALERT');
+    } catch (err: any) {
+      throw new Error(mapFirebaseErrorMessage(err));
+    }
+  };
+
+  // --- Shared Preferences (works for guests & authenticated users) ---
+  const preferredCategory: GlobalGenderFilter = user?.preferredCategory || guestPrefs.preferredCategory || 'ALL';
+  const setPreferredCategory = (cat: GlobalGenderFilter) => {
+    setGuestPrefs((prev) => ({ ...prev, preferredCategory: cat }));
+    if (user) {
+      setUser((prev) => (prev ? { ...prev, preferredCategory: cat } : null));
+      persistUserPatch({ preferredCategory: cat });
+    }
+  };
+
+  const preferredTimezone: string = user?.preferredTimezone || guestPrefs.preferredTimezone || getBrowserTimezone();
+  const setPreferredTimezone = (tz: string) => {
+    setGuestPrefs((prev) => ({ ...prev, preferredTimezone: tz }));
+    if (user) {
+      setUser((prev) => (prev ? { ...prev, preferredTimezone: tz } : null));
+      persistUserPatch({ preferredTimezone: tz });
+    }
+    addToast('Timezone Updated', `Kickoff times now shown in ${tz}.`, 'INFO');
+  };
+
+  const privacySettings = user?.privacySettings || guestPrefs.privacySettings;
+  const updatePrivacySettings = (updates: Partial<{ adConsent: boolean; analyticsConsent: boolean }>) => {
+    const next = {
+      adConsent: updates.adConsent ?? privacySettings.adConsent,
+      analyticsConsent: updates.analyticsConsent ?? privacySettings.analyticsConsent,
+    };
+    setGuestPrefs((prev) => ({ ...prev, privacySettings: next }));
+    if (user) {
+      setUser((prev) => (prev ? { ...prev, privacySettings: next } : null));
+      persistUserPatch({ privacySettings: next });
+    }
+    addToast('Privacy Updated', 'Your consent preferences have been saved.', 'SUCCESS');
+  };
+
+  // --- Favorites (Guests save in localStorage; signed-in users sync to Firestore) ---
+  const toggleArrayPref = (
+    field: 'favoriteTeamIds' | 'favoriteNationalTeamIds' | 'favoritePlayerIds' | 'favoriteCompetitionIds' | 'favoriteMatchIds',
+    id: string,
+    addedTitle: string,
+    removedTitle: string
+  ) => {
+    const currentList = user ? (user[field] || []) : (guestPrefs[field] || []);
+    const exists = currentList.includes(id);
+    const updated = exists ? currentList.filter((item) => item !== id) : [...currentList, id];
+
+    if (user) {
+      setUser((prev) => (prev ? { ...prev, [field]: updated } : null));
+      persistUserPatch({ [field]: updated });
+    } else {
+      setGuestPrefs((prev) => ({ ...prev, [field]: updated }));
+    }
+
+    addToast(exists ? removedTitle : addedTitle, user ? 'Synced to your account.' : 'Saved locally on this device.', exists ? 'INFO' : 'SUCCESS');
+  };
+
+  const isTeamFollowed = (id: string) => (user ? user.favoriteTeamIds : guestPrefs.favoriteTeamIds).includes(id);
+  const isNationalTeamFollowed = (id: string) =>
+    (user ? (user.favoriteNationalTeamIds || []) : guestPrefs.favoriteNationalTeamIds).includes(id);
+  const isPlayerFollowed = (id: string) => (user ? user.favoritePlayerIds : guestPrefs.favoritePlayerIds).includes(id);
+  const isCompetitionFollowed = (id: string) =>
+    (user ? user.favoriteCompetitionIds : guestPrefs.favoriteCompetitionIds).includes(id);
+  const isMatchBookmarked = (id: string) => (user ? user.favoriteMatchIds : guestPrefs.favoriteMatchIds).includes(id);
+
+  const toggleFollowTeam = (id: string) => toggleArrayPref('favoriteTeamIds', id, 'Club Followed', 'Club Unfollowed');
+  const toggleFollowNationalTeam = (id: string) =>
+    toggleArrayPref('favoriteNationalTeamIds', id, 'National Team Followed', 'National Team Unfollowed');
+  const toggleFollowPlayer = (id: string) => toggleArrayPref('favoritePlayerIds', id, 'Player Followed', 'Player Unfollowed');
+  const toggleFollowCompetition = (id: string) =>
+    toggleArrayPref('favoriteCompetitionIds', id, 'Competition Followed', 'Competition Unfollowed');
+  const toggleBookmarkMatch = (id: string) => toggleArrayPref('favoriteMatchIds', id, 'Match Saved', 'Match Removed');
+
+  const setAccountSection = (section: AccountSection) => {
+    setAccountSectionState(section);
+    if (typeof window !== 'undefined' && currentTabRef.current === 'account') {
+      const nextPath = ACCOUNT_SECTION_PATHS[section];
+      const currentClean = window.location.pathname.replace(/\/+$/, '') || '/';
+      if (currentClean !== nextPath) {
+        window.history.pushState({ tab: 'account', section }, '', nextPath);
+      }
+    }
   };
 
   const navigateTo = (tab: NavTab, params?: Record<string, any>) => {
     setCurrentTab(tab);
+    let targetSection: AccountSection | undefined;
     if (params) {
       if (params.matchId !== undefined) setSelectedMatchId(params.matchId);
       if (params.teamId !== undefined) setSelectedTeamId(params.teamId);
@@ -301,124 +1007,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (params.compareMatchIds !== undefined) setCompareMatchIds(params.compareMatchIds);
       if (params.comparePlayerIds !== undefined) setComparePlayerIds(params.comparePlayerIds);
       if (params.query !== undefined) setGlobalSearchQuery(params.query);
+      if (
+        params.section === 'profile' ||
+        params.section === 'favourite-teams' ||
+        params.section === 'saved-matches' ||
+        params.section === 'settings'
+      ) {
+        targetSection = params.section;
+        setAccountSectionState(params.section);
+      }
+    }
+    if (typeof window !== 'undefined') {
+      const currentClean = window.location.pathname.replace(/\/+$/, '') || '/';
+      if (tab === 'account') {
+        const nextPath = ACCOUNT_SECTION_PATHS[targetSection || accountSection] || '/profile';
+        if (currentClean !== nextPath) {
+          window.history.pushState({ tab, section: targetSection || accountSection }, '', nextPath);
+        }
+      } else if (
+        tab === 'founder' ||
+        tab === 'acknowledgements' ||
+        tab === 'contact' ||
+        tab === 'privacy' ||
+        tab === 'terms'
+      ) {
+        const nextPath = `/${tab}`;
+        if (currentClean !== nextPath) {
+          window.history.pushState({ tab }, '', nextPath);
+        }
+      } else if (isStandaloneEditorialPath(currentClean) || isAccountPath(currentClean)) {
+        window.history.pushState({ tab }, '', '/');
+      }
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const addToast = (title: string, description: string, type: ToastMessage['type'] = 'INFO') => {
-    const newToast: ToastMessage = {
-      id: `toast-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-      title,
-      description,
-      type,
-      timestamp: Date.now(),
-    };
-    setToasts((prev) => [newToast, ...prev.slice(0, 4)]);
-
-    setTimeout(() => {
-      removeToast(newToast.id);
-    }, 4500);
-  };
-
-  const removeToast = (id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
-
-  const isTeamFollowed = (teamId: string) => {
-    return user?.favoriteTeamIds.includes(teamId) ?? false;
-  };
-
-  const isPlayerFollowed = (playerId: string) => {
-    return user?.favoritePlayerIds.includes(playerId) ?? false;
-  };
-
-  const isCompetitionFollowed = (compId: string) => {
-    return user?.favoriteCompetitionIds.includes(compId) ?? false;
-  };
-
-  const isMatchBookmarked = (matchId: string) => {
-    return user?.favoriteMatchIds.includes(matchId) ?? false;
-  };
-
-  const toggleFollowTeam = (teamId: string) => {
-    if (!user) {
-      setAuthModalOpen(true);
-      return;
-    }
-    const current = [...user.favoriteTeamIds];
-    const index = current.indexOf(teamId);
-    let updated: string[];
-    if (index > -1) {
-      updated = current.filter((id) => id !== teamId);
-      addToast('Unfollowed Club', 'Removed from My Football', 'INFO');
-    } else {
-      updated = [...current, teamId];
-      addToast('Following Club', 'Added to My Football feed', 'SUCCESS');
-    }
-    setUser({ ...user, favoriteTeamIds: updated });
-  };
-
-  const toggleFollowPlayer = (playerId: string) => {
-    if (!user) {
-      setAuthModalOpen(true);
-      return;
-    }
-    const current = [...user.favoritePlayerIds];
-    const index = current.indexOf(playerId);
-    let updated: string[];
-    if (index > -1) {
-      updated = current.filter((id) => id !== playerId);
-      addToast('Unfollowed Player', 'Removed from tracked players', 'INFO');
-    } else {
-      updated = [...current, playerId];
-      addToast('Following Player', 'Added to tracked players', 'SUCCESS');
-    }
-    setUser({ ...user, favoritePlayerIds: updated });
-  };
-
-  const toggleFollowCompetition = (compId: string) => {
-    if (!user) {
-      setAuthModalOpen(true);
-      return;
-    }
-    const current = [...user.favoriteCompetitionIds];
-    const index = current.indexOf(compId);
-    let updated: string[];
-    if (index > -1) {
-      updated = current.filter((id) => id !== compId);
-    } else {
-      updated = [...current, compId];
-    }
-    setUser({ ...user, favoriteCompetitionIds: updated });
-  };
-
-  const toggleBookmarkMatch = (matchId: string) => {
-    if (!user) {
-      setAuthModalOpen(true);
-      return;
-    }
-    const current = [...user.favoriteMatchIds];
-    const index = current.indexOf(matchId);
-    let updated: string[];
-    if (index > -1) {
-      updated = current.filter((id) => id !== matchId);
-      addToast('Match Unfollowed', 'Removed from Your Matches', 'INFO');
-    } else {
-      updated = [...current, matchId];
-      addToast('Match Followed', 'Added to Your Matches in Personal Feed', 'SUCCESS');
-    }
-    setUser({ ...user, favoriteMatchIds: updated });
-  };
-
-  const isMatchFollowed = (matchId: string) => {
-    return user?.favoriteMatchIds.includes(matchId) ?? false;
-  };
-
-  const toggleFollowMatch = (matchId: string) => {
-    toggleBookmarkMatch(matchId);
-  };
-
-  // Match Reminders state (Feature 13)
+  // Match Reminders
   const [remindedMatchIds, setRemindedMatchIds] = useState<string[]>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -432,37 +1056,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const toggleMatchReminder = async (matchId: string): Promise<boolean> => {
-    const isCurrentlyReminded = remindedMatchIds.includes(matchId);
-    if (isCurrentlyReminded) {
+    const exists = remindedMatchIds.includes(matchId);
+    if (exists) {
       const next = remindedMatchIds.filter((id) => id !== matchId);
       setRemindedMatchIds(next);
-      try {
-        localStorage.setItem('footbuzz_reminded_matches', JSON.stringify(next));
-      } catch {}
+      try { localStorage.setItem('footbuzz_reminded_matches', JSON.stringify(next)); } catch {}
       addToast('Reminder Removed', 'Kickoff alert cancelled for this fixture.', 'INFO');
       return false;
     }
-
-    // Check user consent for browser notifications if supported
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      if (Notification.permission === 'default') {
-        const perm = await Notification.requestPermission();
-        if (perm !== 'granted') {
-          addToast('In-App Alert Set', 'Match kickoff notification enabled in FootBuzz.', 'SUCCESS');
-        }
-      }
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      await Notification.requestPermission();
     }
-
     const next = [...remindedMatchIds, matchId];
     setRemindedMatchIds(next);
-    try {
-      localStorage.setItem('footbuzz_reminded_matches', JSON.stringify(next));
-    } catch {}
+    try { localStorage.setItem('footbuzz_reminded_matches', JSON.stringify(next)); } catch {}
     addToast('Reminder Scheduled', 'You will receive an alert prior to kickoff.', 'SUCCESS');
     return true;
   };
 
-  // In-App Notification Center (Feature 25)
+  // Notifications
   const [notificationModalOpen, setNotificationModalOpen] = useState(false);
   const [notificationPreferences, setNotificationPreferences] = useState({
     goals: true,
@@ -470,57 +1082,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     fullTime: true,
     lineups: true,
     kickoffSoon: true,
+    favoriteTeamOnly: false,
   });
 
-  const [notifications, setNotifications] = useState<InAppNotification[]>(() => [
-    {
-      id: 'notif-welcome',
-      type: 'LINEUP',
-      title: 'FootBuzz Telemetry Active',
-      message: 'Real-time telemetry and verified YouTube match highlights are now operational.',
-      matchId: '',
-      timestamp: Date.now() - 300000,
-      read: false,
-    },
-  ]);
-
+  const [notifications, setNotifications] = useState<InAppNotification[]>([]);
   const unreadNotificationsCount = notifications.filter((n) => !n.read).length;
 
   const markNotificationAsRead = (id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   };
-
-  const clearAllNotifications = () => {
-    setNotifications([]);
-  };
+  const clearAllNotifications = () => setNotifications([]);
 
   const updateNotificationPreferences = (
-    prefs: Partial<{ goals: boolean; redCards: boolean; fullTime: boolean; lineups: boolean; kickoffSoon: boolean }>
+    prefs: Partial<{
+      goals: boolean;
+      redCards: boolean;
+      fullTime: boolean;
+      lineups: boolean;
+      kickoffSoon: boolean;
+      favoriteTeamOnly: boolean;
+    }>
   ) => {
     setNotificationPreferences((prev) => ({ ...prev, ...prefs }));
+    if (user) {
+      const merged = {
+        ...user.notificationSettings,
+        ...(prefs.goals !== undefined ? { goals: prefs.goals } : {}),
+        ...(prefs.redCards !== undefined ? { redCards: prefs.redCards } : {}),
+        ...(prefs.fullTime !== undefined ? { fullTime: prefs.fullTime } : {}),
+        ...(prefs.kickoffSoon !== undefined ? { matchStart: prefs.kickoffSoon } : {}),
+        ...(prefs.favoriteTeamOnly !== undefined ? { favoriteTeamOnly: prefs.favoriteTeamOnly } : {}),
+      };
+      setUser((prev) => (prev ? { ...prev, notificationSettings: merged } : null));
+      persistUserPatch({ notificationSettings: merged });
+    }
     addToast('Preferences Updated', 'Match notification settings saved.', 'SUCCESS');
   };
 
-  // Real Data Freshness Tracking (Feature 32: Lightning Speed Results)
+  // Freshness timer
   const [elapsedFreshnessSeconds, setElapsedFreshnessSeconds] = useState(1);
   const [liveModeMatchId, setLiveModeMatchId] = useState<string | null>(null);
-
   useEffect(() => {
     const timer = setInterval(() => {
-      setElapsedFreshnessSeconds((prev) => (prev >= 30 ? 1 : prev + 1));
+      setElapsedFreshnessSeconds((prev) => (prev >= 45 ? 1 : prev + 1));
     }, 1000);
     return () => clearInterval(timer);
   }, []);
 
+  // Pick 5 matches
   const [picked5MatchIds, setPicked5MatchIds] = useState<string[]>(() => {
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('footbuzz_picked5');
-      if (saved) {
-        try {
-          return JSON.parse(saved);
-        } catch (e) {
-          return [];
-        }
+      try {
+        const saved = localStorage.getItem('footbuzz_picked5');
+        return saved ? JSON.parse(saved) : [];
+      } catch {
+        return [];
       }
     }
     return [];
@@ -531,33 +1147,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       let next: string[];
       if (prev.includes(matchId)) {
         next = prev.filter((id) => id !== matchId);
-        addToast('Removed from Pick 5', 'Match unpinned from your watchlist', 'INFO');
+        addToast('Removed from Watchlist', 'Match unpinned.', 'INFO');
       } else {
         if (prev.length >= 5) {
-          addToast('Pick 5 Limit Reached', 'You can track up to 5 priority matches at once.', 'ALERT');
+          addToast('Watchlist Limit', 'You can pin up to 5 priority matches.', 'ALERT');
           return prev;
         }
         next = [...prev, matchId];
-        addToast('Added to Pick 5', 'Match pinned to your priority watchlist', 'SUCCESS');
+        addToast('Pinned to Watchlist', 'Match pinned to your top list.', 'SUCCESS');
       }
-      localStorage.setItem('footbuzz_picked5', JSON.stringify(next));
+      try { localStorage.setItem('footbuzz_picked5', JSON.stringify(next)); } catch {}
       return next;
     });
   };
+
+  const isAdFree = Boolean(
+    subscription &&
+    subscription.status === 'ACTIVE' &&
+    subscription.planId === 'FOOTBUZZ_PLUS' &&
+    (!subscription.expiresAt || new Date(subscription.expiresAt).getTime() > Date.now())
+  );
 
   return (
     <AppContext.Provider
       value={{
         theme,
-        setTheme,
-        toggleTheme,
+        setTheme: (t) => setThemeState(t),
+        toggleTheme: () => setThemeState((p) => (p === 'dark' ? 'light' : 'dark')),
         user,
-        isLoggedIn: !!user,
-        login,
+        firebaseUser,
+        authReady,
+        isLoggedIn: Boolean(firebaseUser),
+        signInWithGoogle,
+        signInWithEmail,
+        registerWithEmail,
+        sendResetEmail,
+        resendVerificationEmail,
         logout,
         updateUserProfile,
         deleteAccount,
+        subscription,
+        isAdFree,
+        refreshSubscription,
+        setSubscriptionState: setSubscription,
+        preferredCategory,
+        setPreferredCategory,
+        preferredTimezone,
+        setPreferredTimezone,
+        privacySettings,
+        updatePrivacySettings,
         currentTab,
+        accountSection,
+        setAccountSection,
         navigateTo,
         selectedMatchId,
         selectedTeamId,
@@ -567,15 +1208,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         compareMatchIds,
         comparePlayerIds,
         isTeamFollowed,
+        isNationalTeamFollowed,
         isPlayerFollowed,
         isCompetitionFollowed,
         isMatchBookmarked,
-        isMatchFollowed,
+        isMatchFollowed: isMatchBookmarked,
         toggleFollowTeam,
+        toggleFollowNationalTeam,
         toggleFollowPlayer,
         toggleFollowCompetition,
         toggleBookmarkMatch,
-        toggleFollowMatch,
+        toggleFollowMatch: toggleBookmarkMatch,
         remindedMatchIds,
         toggleMatchReminder,
         notifications,

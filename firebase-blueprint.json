@@ -1,0 +1,169 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and football preferences owned strictly by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Public display name shown inside the user's account area."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "User email address (PII, owner-read only)."
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["email", "google"],
+          "description": "Authentication provider used."
+        },
+        "preferredCategory": {
+          "type": "string",
+          "enum": ["ALL", "MEN", "WOMEN", "YOUTH", "UNCLASSIFIED"],
+          "description": "Preferred football gender/category filter."
+        },
+        "preferredTimezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "IANA timezone identifier for kickoff display."
+        },
+        "favoriteTeamIds": {
+          "type": "array",
+          "description": "Bounded list (max 50) of favourite club and national team IDs."
+        },
+        "favoriteNationalTeamIds": {
+          "type": "array",
+          "description": "Bounded list (max 30) of favourite national team IDs."
+        },
+        "favoritePlayerIds": {
+          "type": "array",
+          "description": "Bounded list (max 50) of tracked player IDs."
+        },
+        "favoriteCompetitionIds": {
+          "type": "array",
+          "description": "Bounded list (max 40) of favourite competition IDs."
+        },
+        "favoriteMatchIds": {
+          "type": "array",
+          "description": "Bounded list (max 50) of saved match IDs."
+        },
+        "notificationSettings": {
+          "type": "object",
+          "description": "Boolean alert preferences for live football events."
+        },
+        "privacySettings": {
+          "type": "object",
+          "description": "Consent and privacy flags controlled by the user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "authProvider",
+        "preferredCategory",
+        "preferredTimezone",
+        "favoriteTeamIds",
+        "favoriteNationalTeamIds",
+        "favoritePlayerIds",
+        "favoriteCompetitionIds",
+        "favoriteMatchIds",
+        "notificationSettings",
+        "privacySettings",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SubscriptionRecord": {
+      "title": "SubscriptionRecord",
+      "description": "Read-only client mirror of a user's backend-verified subscription status. Client SDK writes are strictly forbidden.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["FREE", "FOOTBUZZ_PLUS"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["FREE", "PAYMENT_PENDING", "ACTIVE", "EXPIRED", "CANCELLED", "PAYMENT_FAILED"]
+        },
+        "billingType": {
+          "type": "string",
+          "enum": ["none", "one_time", "recurring"]
+        },
+        "amountMinor": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["test", "live"]
+        },
+        "activatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "cancelledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "verifiedTransactionRef": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "plan", "status", "billingType", "currency", "mode", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and football preferences strictly isolated to the owner UID."
+    },
+    "/subscriptions/{userId}": {
+      "schema": { "$ref": "#/entities/SubscriptionRecord" },
+      "description": "Authoritative subscription status records readable only by the owning user and writable only by verified backend systems."
+    }
+  }
+}

@@ -12,6 +12,7 @@ import { PLAYERS_DATA } from '../data/players';
 import { HISTORIC_TOURNAMENTS } from '../data/history';
 import { FOOTBALL_CONCEPTS } from '../data/concepts';
 import { fetchEspnProviderMatches, fetchEspnMultiLeagueMatches, searchVerifiedMatches, isValidEspnMatch } from '../server/espnService.js';
+import { deduplicateMatches } from '../utils/footballClassification';
 
 export interface SearchResults {
   query: string;
@@ -46,11 +47,12 @@ export class FootballDataService {
     // Initial fetch for today's dynamic date
     this.fetchMatches(this.currentRequestedDate, 'today');
 
-    // Auto-refresh real live scores every 30 seconds
+    // Auto-refresh real live scores every 45 seconds when page is visible
     if (typeof window !== 'undefined') {
       this.pollInterval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
         this.fetchMatches(this.currentRequestedDate, this.currentHorizon, false);
-      }, 30000);
+      }, 45000);
     }
   }
 
@@ -106,14 +108,14 @@ export class FootballDataService {
         if (contentType.includes('application/json')) {
           const data = await res.json();
           if (Array.isArray(data.matches)) {
-            this.matches = data.matches.filter(isValidEspnMatch);
+            this.matches = deduplicateMatches(data.matches.filter(isValidEspnMatch));
             for (const m of this.matches) {
               this.matchCache.set(m.id, m);
             }
             this.lastUpdated = data.lastUpdated || new Date().toISOString();
           } else {
             const espnLive = await fetchEspnProviderMatches(targetDate);
-            this.matches = espnLive.filter(isValidEspnMatch);
+            this.matches = deduplicateMatches(espnLive.filter(isValidEspnMatch));
             for (const m of this.matches) {
               this.matchCache.set(m.id, m);
             }
@@ -121,14 +123,14 @@ export class FootballDataService {
         } else {
           // Direct ESPN provider call if static SPA rewrite returns HTML
           const espnLive = await fetchEspnProviderMatches(targetDate);
-          this.matches = espnLive.filter(isValidEspnMatch);
+          this.matches = deduplicateMatches(espnLive.filter(isValidEspnMatch));
           for (const m of this.matches) {
             this.matchCache.set(m.id, m);
           }
         }
       } else {
         const espnLive = await fetchEspnProviderMatches(targetDate);
-        this.matches = espnLive.filter(isValidEspnMatch);
+        this.matches = deduplicateMatches(espnLive.filter(isValidEspnMatch));
         for (const m of this.matches) {
           this.matchCache.set(m.id, m);
         }
@@ -352,8 +354,8 @@ export class FootballDataService {
     const todayStr = new Date().toISOString().split('T')[0];
     const sampleMatch = this.matches[0] || null;
     return {
-      environment: typeof window !== 'undefined' && window.location.hostname.includes('vercel.app')
-        ? 'Production (footbuzzlive.vercel.app)'
+      environment: typeof window !== 'undefined' && window.location.hostname.includes('footbuzz.in')
+        ? 'Production (footbuzz.in)'
         : 'AI Studio Preview / Local Environment',
       buildCommit: 'latest-main-commit',
       deploymentId: 'live-production',
@@ -548,7 +550,7 @@ export class FootballDataService {
       });
     }
 
-    return ['W', 'D', 'W', 'W', 'D'];
+    return [];
   }
 
   /**

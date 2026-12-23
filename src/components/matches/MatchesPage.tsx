@@ -27,9 +27,11 @@ import { MatchCard } from './MatchCard';
 import { ClubCrest, CompetitionBadge } from '../common/ClubCrest';
 import { TicketModal } from '../common/TicketModal';
 import { useApp } from '../../context/AppContext';
+import { CategoryFilterBar } from '../common/CategoryFilterBar';
+import { formatKickoffTime, getCategoryShortLabel, matchesCategoryFilter } from '../../utils/footballClassification';
 
 export const MatchesPage: React.FC = () => {
-  const { navigateTo, isMatchFollowed } = useApp();
+  const { navigateTo, isMatchFollowed, preferredCategory, setPreferredCategory, preferredTimezone } = useApp();
 
   // Dynamic Today's Date (YYYY-MM-DD)
   const getTodayStr = () => new Date().toISOString().split('T')[0];
@@ -105,8 +107,11 @@ export const MatchesPage: React.FC = () => {
     }
   };
 
-  // Filter matches based on search query, competition, status
+  // Filter matches based on football category, search query, competition, status
   const filteredMatches = matches.filter((match) => {
+    // Global category filter (All / Men's / Women's / Youth / Unclassified)
+    if (!matchesCategoryFilter(match.gender, preferredCategory)) return false;
+
     // Competition filter
     if (selectedCompId !== 'all' && match.competitionId !== selectedCompId) return false;
 
@@ -167,7 +172,9 @@ export const MatchesPage: React.FC = () => {
           ) : isPostponed ? (
             <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">P-P</span>
           ) : (
-            <span className="font-semibold text-slate-700">{match.time}</span>
+            <span className="font-semibold text-slate-700">
+              {formatKickoffTime(match, preferredTimezone)}
+            </span>
           )}
         </td>
 
@@ -280,7 +287,7 @@ export const MatchesPage: React.FC = () => {
             </h1>
             <p className="text-xs text-slate-500 mt-1 flex items-center gap-2">
               <Clock className="w-3.5 h-3.5 text-slate-400" />
-              <span>Timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local'}</span>
+              <span>Timezone: {preferredTimezone}</span>
               {lastUpdated && (
                 <span className="text-slate-400">· Last verified: {new Date(lastUpdated).toLocaleTimeString()}</span>
               )}
@@ -336,6 +343,11 @@ export const MatchesPage: React.FC = () => {
               </button>
             </div>
           </div>
+        </div>
+
+        {/* Football Category Filter */}
+        <div className="pt-3 border-t border-slate-100">
+          <CategoryFilterBar value={preferredCategory} onChange={setPreferredCategory} />
         </div>
 
         {/* 2. DATE NAVIGATION BAR */}

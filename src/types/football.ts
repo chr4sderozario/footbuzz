@@ -15,8 +15,8 @@ export type MatchStatus =
   | 'PEN'
   | 'UPCOMING';
 
-export type FootballGender = 'MEN' | 'WOMEN' | 'MIXED' | 'UNKNOWN';
-export type GlobalGenderFilter = 'ALL' | 'MEN' | 'WOMEN';
+export type FootballGender = 'MEN' | 'WOMEN' | 'YOUTH' | 'MIXED' | 'UNKNOWN';
+export type GlobalGenderFilter = 'ALL' | 'MEN' | 'WOMEN' | 'YOUTH' | 'UNCLASSIFIED';
 
 export type NormalizedMatchStatus =
   | 'SCHEDULED'
@@ -66,6 +66,7 @@ export interface FootballNewsItem {
   url: string;
   byline?: string;
   category?: string;
+  gender?: FootballGender;
   footballer?: string;
 }
 
@@ -469,16 +470,44 @@ export interface OnThisDayEvent {
   [key: string]: any;
 }
 
+export type SubscriptionStatus =
+  | 'FREE'
+  | 'PAYMENT_PENDING'
+  | 'ACTIVE'
+  | 'EXPIRED'
+  | 'CANCELLED'
+  | 'PAYMENT_FAILED';
+
+export interface SubscriptionRecord {
+  userId: string;
+  planId: 'FREE' | 'FOOTBUZZ_PLUS';
+  status: SubscriptionStatus;
+  billingType: 'none' | 'one_time' | 'recurring';
+  priceInr: number;
+  currency: 'INR';
+  isTestMode: boolean;
+  activationDate?: string | null;
+  expiresAt?: string | null;
+  cancelledAt?: string | null;
+  orderId?: string | null;
+  verifiedTransactionRef?: string | null;
+  updatedAt?: string | null;
+}
+
 export interface UserProfile {
   id: string;
   email: string;
   name: string;
   avatarUrl?: string;
   authProvider?: 'email' | 'google';
+  emailVerified?: boolean;
   favoriteTeamIds: string[];
+  favoriteNationalTeamIds?: string[];
   favoritePlayerIds: string[];
   favoriteCompetitionIds: string[];
   favoriteMatchIds: string[];
+  preferredCategory?: GlobalGenderFilter;
+  preferredTimezone?: string;
   notificationSettings: {
     matchStart: boolean;
     goals: boolean;
@@ -486,5 +515,10 @@ export interface UserProfile {
     fullTime: boolean;
     favoriteTeamOnly: boolean;
   };
+  privacySettings?: {
+    adConsent: boolean;
+    analyticsConsent: boolean;
+  };
   joinedDate: string;
+  updatedAt?: string;
 }

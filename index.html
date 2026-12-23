@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- FootBuzz.in | Founded and developed by John Christiano Rozario | 2026 -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -69,16 +70,24 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..500&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- Google Organization Structured Data -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "Organization",
+      "@id": "https://footbuzz.in/#organization",
       "name": "FootBuzz",
       "url": "https://footbuzz.in",
-      "logo": "https://footbuzz.in/favicon.png"
+      "logo": "https://footbuzz.in/favicon.png",
+      "foundingDate": "2026",
+      "founder": {
+        "@type": "Person",
+        "@id": "https://footbuzz.in/founder#person",
+        "name": "John Christiano Rozario",
+        "url": "https://footbuzz.in/founder"
+      }
     }
     </script>
 
@@ -87,8 +96,12 @@
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
+      "@id": "https://footbuzz.in/#website",
       "name": "FootBuzz",
-      "url": "https://footbuzz.in/"
+      "url": "https://footbuzz.in/",
+      "publisher": {
+        "@id": "https://footbuzz.in/#organization"
+      }
     }
     </script>
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6851665493997954"

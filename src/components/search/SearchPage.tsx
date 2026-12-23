@@ -23,9 +23,11 @@ import { ClubCrest } from '../common/ClubCrest';
 import { MatchCard } from '../matches/MatchCard';
 import { PlayerAvatar } from '../common/PlayerAvatar';
 import { CompetitionBadge } from '../common/CompetitionBadge';
+import { CategoryFilterBar } from '../common/CategoryFilterBar';
+import { matchesCategoryFilter } from '../../utils/footballClassification';
 
 export const SearchPage: React.FC = () => {
-  const { globalSearchQuery, setGlobalSearchQuery, navigateTo } = useApp();
+  const { globalSearchQuery, setGlobalSearchQuery, preferredCategory, setPreferredCategory, navigateTo } = useApp();
   const [results, setResults] = useState<SearchResults>(() => footballApi.search(globalSearchQuery));
   const [isSearching, setIsSearching] = useState(false);
 
@@ -43,8 +45,12 @@ export const SearchPage: React.FC = () => {
     };
   }, [globalSearchQuery]);
 
+  const filteredMatches = results.matches.filter((m) =>
+    matchesCategoryFilter(m.gender, preferredCategory)
+  );
+
   const hasResults =
-    results.matches.length > 0 ||
+    filteredMatches.length > 0 ||
     results.teams.length > 0 ||
     results.players.length > 0 ||
     results.competitions.length > 0;
@@ -124,6 +130,11 @@ export const SearchPage: React.FC = () => {
             </button>
           ))}
         </div>
+
+        {/* Category Filter */}
+        <div className="pt-2 border-t border-slate-100">
+          <CategoryFilterBar value={preferredCategory} onChange={setPreferredCategory} compact />
+        </div>
       </div>
 
       {/* Fuzzy Typo Suggestion Banner */}
@@ -173,16 +184,16 @@ export const SearchPage: React.FC = () => {
       ) : (
         <div className="space-y-8">
           {/* Matches */}
-          {results.matches.length > 0 && (
+          {filteredMatches.length > 0 && (
             <section className="space-y-3">
               <div className="flex items-center justify-between pb-1 border-b border-slate-200">
                 <h2 className="text-xs font-black uppercase tracking-wider text-slate-800 font-display flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#009270]" /> Matches ({results.matches.length})
+                  <Calendar className="w-3.5 h-3.5 text-[#008F72]" /> Matches ({filteredMatches.length})
                 </h2>
                 <span className="text-[11px] text-slate-400 font-mono">Order-independent matches</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {results.matches.map((m) => (
+                {filteredMatches.map((m) => (
                   <MatchCard key={`res-m-${m.id}`} match={m} />
                 ))}
               </div>

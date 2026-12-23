@@ -1,487 +1,362 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * FootBuzz Modern Authentication Modal
- * Supports Custom Email/Password Sign In & Sign Up and Google Account Integration.
+ * Genuine Firebase Authentication Modal
+ * - Google Sign-In via official Firebase popup (no fake quick logins or password prompts)
+ * - Email/Password sign-in, registration, and password reset
  */
 
 import React, { useState } from 'react';
-import { X, Mail, Lock, User, ArrowRight, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { X, Mail, Lock, User, AlertCircle, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
+type AuthMode = 'signin' | 'signup' | 'reset';
+
 export const AuthModal: React.FC = () => {
-  const { authModalOpen, setAuthModalOpen, login, addToast } = useApp();
-  const [mode, setMode] = useState<'PROMPT' | 'LOGIN' | 'SIGNUP' | 'GOOGLE'>('PROMPT');
+  const {
+    authModalOpen,
+    setAuthModalOpen,
+    isLoggedIn,
+    signInWithGoogle,
+    signInWithEmail,
+    registerWithEmail,
+    sendResetEmail,
+  } = useApp();
 
-  // Form states
-  const [email, setEmail] = useState('');
+  const [mode, setMode] = useState<AuthMode>('signin');
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
-  // Google Account custom states
-  const [googleEmail, setGoogleEmail] = useState('');
-  const [googleName, setGoogleName] = useState('');
-  const [googlePassword, setGooglePassword] = useState('');
+  if (!authModalOpen || isLoggedIn) return null;
 
-  if (!authModalOpen) return null;
-
-  const handleContinueAsGuest = () => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('footbuzz_guest', 'true');
-    }
+  const closeModal = () => {
+    setError('');
+    setNotice('');
+    setPassword('');
     setAuthModalOpen(false);
-    addToast('Exploring as Guest', 'You can create an account anytime to save favorites and receive alerts.', 'INFO');
   };
 
-  const handleEmailSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (mode === 'SIGNUP') {
-      const cleanEmail = email.trim();
-      const cleanName = name.trim() || cleanEmail.split('@')[0];
-      login(cleanEmail, cleanName, '', 'email');
-    } else {
-      const cleanEmail = email.trim();
-      const cleanName = cleanEmail.split('@')[0];
-      login(cleanEmail, cleanName, '', 'email');
+  const handleGoogle = async () => {
+    setError('');
+    setNotice('');
+    setLoading(true);
+    try {
+      await signInWithGoogle();
+    } catch (err: any) {
+      setError(err?.message || 'Google Sign-In failed.');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleGoogleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const gEmail = googleEmail.trim() || 'supporter@gmail.com';
-    const gName = googleName.trim() || gEmail.split('@')[0] || 'Google User';
-    login(gEmail, gName, 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80', 'google');
-  };
+    setError('');
+    setNotice('');
 
-  const handleQuickGoogleAccount = (suggestedEmail: string, suggestedName: string) => {
-    login(suggestedEmail, suggestedName, 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80', 'google');
+    if (!email.trim()) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (mode === 'reset') {
+        await sendResetEmail(email);
+        setNotice('Password reset link sent. Please check your email inbox.');
+      } else if (mode === 'signup') {
+        if (!name.trim()) {
+          setError('Please enter your display name.');
+          setLoading(false);
+          return;
+        }
+        if (password.length < 6) {
+          setError('Password must be at least 6 characters long.');
+          setLoading(false);
+          return;
+        }
+        await registerWithEmail(name, email, password);
+      } else {
+        if (!password) {
+          setError('Please enter your password.');
+          setLoading(false);
+          return;
+        }
+        await signInWithEmail(email, password);
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Authentication failed.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-md rounded-3xl bg-white border border-slate-200 p-5 sm:p-8 shadow-2xl text-slate-900 relative max-h-[92vh] overflow-y-auto no-scrollbar">
-        {/* Close Button */}
-        <button
-          onClick={handleContinueAsGuest}
-          className="absolute right-4 top-4 p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors"
-          aria-label="Close"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        {/* Brand & Title */}
-        <div className="text-center space-y-1 pb-4">
-          <div className="inline-flex items-center gap-1.5 font-display text-2xl font-black text-slate-900">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#009270]" />
-            <span>Foot<span className="text-[#009270]">Buzz</span></span>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#081521]/80 backdrop-blur-sm animate-in fade-in duration-150">
+      <div
+        className="w-full max-w-md bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Brand Header */}
+        <div className="bg-[#008F72] text-white px-6 py-4 flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-black font-display tracking-tight">
+              {mode === 'signin'
+                ? 'Sign in to FootBuzz'
+                : mode === 'signup'
+                ? 'Create your account'
+                : 'Reset your password'}
+            </h2>
+            <p className="text-xs text-emerald-100 mt-0.5">
+              Sync favourites, timezone, and match alerts across devices.
+            </p>
           </div>
-          <p className="text-xs text-slate-500 font-medium">
-            {mode === 'PROMPT' && 'Welcome! Log in, create an account, or continue as guest.'}
-            {mode === 'LOGIN' && 'Sign in to access your personalized matchday command centre.'}
-            {mode === 'SIGNUP' && 'Sign up with your Name, Email ID, and Password.'}
-            {mode === 'GOOGLE' && 'Connect and sign in with your preferred Google account.'}
-          </p>
+          <button
+            type="button"
+            onClick={closeModal}
+            className="p-1.5 rounded-lg hover:bg-black/15 transition-colors cursor-pointer"
+            aria-label="Close authentication modal"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        {/* WELCOME PROMPT VIEW (LOGGED OUT AT FIRST) */}
-        {mode === 'PROMPT' && (
-          <div className="space-y-3 pt-1">
-            <div className="p-4 bg-emerald-50/70 border border-emerald-100 rounded-2xl text-center space-y-1">
-              <span className="text-xs font-bold text-emerald-900">
-                You are currently browsing as a Guest
-              </span>
-              <p className="text-[11px] text-emerald-700 leading-snug">
-                Sign in or create an account to save your favorite clubs, pin matches, and sync across devices.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setMode('SIGNUP')}
-              className="w-full py-3 px-4 rounded-xl bg-[#009270] hover:bg-[#028060] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-sm"
-            >
-              <User className="w-4 h-4" />
-              <span>Create Account / Sign Up</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMode('LOGIN')}
-              className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-xs"
-            >
-              <Lock className="w-4 h-4" />
-              <span>Log In to Existing Account</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMode('GOOGLE')}
-              className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-800 transition-colors"
-            >
-              <svg className="w-4 h-4" viewBox="0 0 24 24">
-                <path
-                  fill="#4285F4"
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                />
-              </svg>
-              <span>Continue with Google</span>
-            </button>
-
-            <div className="pt-2 border-t border-slate-100">
+        <div className="p-6 space-y-5">
+          {mode !== 'reset' && (
+            <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
               <button
                 type="button"
-                onClick={handleContinueAsGuest}
-                className="w-full py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-600 transition-colors"
+                onClick={() => {
+                  setError('');
+                  setNotice('');
+                  setMode('signin');
+                }}
+                className={`py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  mode === 'signin'
+                    ? 'bg-white dark:bg-[#0d1f2f] text-[#008F72] shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
               >
-                Continue as Guest (Explore without signing in) →
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setError('');
+                  setNotice('');
+                  setMode('signup');
+                }}
+                className={`py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  mode === 'signup'
+                    ? 'bg-white dark:bg-[#0d1f2f] text-[#008F72] shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Create Account
               </button>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Navigation Tabs when in Form mode */}
-        {mode !== 'PROMPT' && (
-          <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-2xl mb-5 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => setMode('LOGIN')}
-              className={`py-2 px-3 rounded-xl transition-all ${
-                mode === 'LOGIN'
-                  ? 'bg-white text-slate-950 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('SIGNUP')}
-              className={`py-2 px-3 rounded-xl transition-all ${
-                mode === 'SIGNUP'
-                  ? 'bg-white text-slate-950 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Sign Up
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('GOOGLE')}
-              className={`py-2 px-3 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
-                mode === 'GOOGLE'
-                  ? 'bg-white text-slate-950 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
-                <path
-                  fill="#4285F4"
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                />
-              </svg>
-              <span>Google</span>
-            </button>
-          </div>
-        )}
-
-        {/* MODE: SIGN IN */}
-        {mode === 'LOGIN' && (
-          <form onSubmit={handleEmailSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Email Address</label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  required
-                  placeholder="your.email@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-[#009270] focus:bg-white transition-colors"
-                />
-              </div>
+          {error && (
+            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
+          )}
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Password</label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  required
-                  placeholder="Enter your password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-[#009270] focus:bg-white transition-colors"
-                />
-              </div>
+          {notice && (
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300 text-xs flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{notice}</span>
             </div>
+          )}
 
-            <button
-              type="submit"
-              className="w-full py-3 rounded-xl bg-[#009270] hover:bg-[#028060] text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5 shadow-sm"
-            >
-              <span>Sign In to FootBuzz</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+          {/* Real Google Sign-In */}
+          {mode !== 'reset' && (
+            <>
+              <button
+                type="button"
+                onClick={handleGoogle}
+                disabled={loading}
+                className="w-full py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-900 dark:text-white text-sm font-bold flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {loading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                    />
+                  </svg>
+                )}
+                <span>Continue with Google</span>
+              </button>
 
-            <div className="relative my-4">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-200" />
+              <div className="relative flex items-center py-0.5">
+                <div className="flex-grow border-t border-slate-200 dark:border-slate-700" />
+                <span className="shrink mx-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  or with email
+                </span>
+                <div className="flex-grow border-t border-slate-200 dark:border-slate-700" />
               </div>
-              <div className="relative flex justify-center text-[10px] uppercase font-bold text-slate-400 bg-white px-2">
-                Or continue with
-              </div>
-            </div>
+            </>
+          )}
 
-            <button
-              type="button"
-              onClick={() => setMode('GOOGLE')}
-              className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-800 transition-colors"
-            >
-              <svg className="w-4 h-4" viewBox="0 0 24 24">
-                <path
-                  fill="#4285F4"
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                />
-              </svg>
-              <span>Continue with Google Account</span>
-            </button>
-          </form>
-        )}
-
-        {/* MODE: SIGN UP (NAME, EMAIL, PASSWORD) */}
-        {mode === 'SIGNUP' && (
-          <form onSubmit={handleEmailSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Full Name</label>
-              <div className="relative">
-                <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Alex Ferguson"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-[#009270] focus:bg-white transition-colors"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Email Address</label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  required
-                  placeholder="alex@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-[#009270] focus:bg-white transition-colors"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Create Password</label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  required
-                  placeholder="Choose a secure password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-[#009270] focus:bg-white transition-colors"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="w-full py-3 rounded-xl bg-[#009270] hover:bg-[#028060] text-white font-bold text-xs transition-colors flex items-center justify-center gap-1.5 shadow-sm"
-            >
-              <span>Create FootBuzz Account</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
-        )}
-
-        {/* MODE: GOOGLE ACCOUNT (ANY GOOGLE ACCOUNT USER WANTS) */}
-        {mode === 'GOOGLE' && (
-          <div className="space-y-4">
-            <form onSubmit={handleGoogleSubmit} className="space-y-3.5">
-              <div className="p-3 bg-blue-50/70 border border-blue-100 rounded-2xl flex items-center gap-2.5 text-xs text-blue-900">
-                <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>Enter whatever Google account details you want to sign in with:</span>
-              </div>
-
+          {/* Email / Password Form */}
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            {mode === 'signup' && (
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Google Email Address</label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    required
-                    placeholder="your.account@gmail.com"
-                    value={googleEmail}
-                    onChange={(e) => setGoogleEmail(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-blue-600 focus:bg-white transition-colors"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Google Account Display Name</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Display name
+                </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     required
-                    placeholder="e.g. John Supporter"
-                    value={googleName}
-                    onChange={(e) => setGoogleName(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-blue-600 focus:bg-white transition-colors"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Your name"
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#008F72]"
                   />
                 </div>
               </div>
+            )}
 
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Email address
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#008F72]"
+                />
+              </div>
+            </div>
+
+            {mode !== 'reset' && (
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Google Account Password (Optional)</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    Password
+                  </label>
+                  {mode === 'signin' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError('');
+                        setNotice('');
+                        setMode('reset');
+                      }}
+                      className="text-[11px] font-semibold text-[#008F72] hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="password"
-                    placeholder="••••••••••••"
-                    value={googlePassword}
-                    onChange={(e) => setGooglePassword(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-blue-600 focus:bg-white transition-colors"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={mode === 'signup' ? 'Minimum 6 characters' : 'Your password'}
+                    className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#008F72]"
                   />
                 </div>
               </div>
+            )}
 
-              <button
-                type="submit"
-                className="w-full py-3 rounded-xl bg-[#4285F4] hover:bg-[#3367D6] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-sm"
-              >
-                <svg className="w-4 h-4 fill-white" viewBox="0 0 24 24">
-                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                  <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                  <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                  <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                </svg>
-                <span>Authorize & Sign In with Google</span>
-              </button>
-            </form>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-2.5 rounded-xl bg-[#008F72] hover:bg-[#006B57] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>
+                {mode === 'signin'
+                  ? 'Sign In'
+                  : mode === 'signup'
+                  ? 'Create Account'
+                  : 'Send Reset Link'}
+              </span>
+              {!loading && <ArrowRight className="w-4 h-4" />}
+            </button>
+          </form>
 
-            <div className="pt-2">
-              <div className="text-[11px] font-bold text-slate-500 mb-2">Or 1-Tap Quick Google Sign In:</div>
-              <div className="grid grid-cols-2 gap-2">
+          {/* Footer Mode Switch */}
+          <div className="text-center text-xs text-slate-500 dark:text-slate-400 pt-1">
+            {mode === 'signin' && (
+              <>
+                New to FootBuzz?{' '}
                 <button
                   type="button"
-                  onClick={() => handleQuickGoogleAccount('alex.sterling@gmail.com', 'Alex Sterling')}
-                  className="p-2 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 text-left transition-colors flex items-center gap-2"
+                  onClick={() => {
+                    setError('');
+                    setNotice('');
+                    setMode('signup');
+                  }}
+                  className="font-bold text-[#008F72] hover:underline cursor-pointer"
                 >
-                  <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-700 font-bold text-[10px] flex items-center justify-center">
-                    A
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-bold text-slate-800 truncate">Alex Sterling</div>
-                    <div className="text-[9px] text-slate-500 truncate">alex.sterling@gmail.com</div>
-                  </div>
+                  Create an account
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickGoogleAccount('marcus.football@gmail.com', 'Marcus Vance')}
-                  className="p-2 rounded-xl bg-slate-50 border border-slate-200 hover:bg-slate-100 text-left transition-colors flex items-center gap-2"
-                >
-                  <div className="w-6 h-6 rounded-full bg-emerald-100 text-[#009270] font-bold text-[10px] flex items-center justify-center">
-                    M
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-bold text-slate-800 truncate">Marcus Vance</div>
-                    <div className="text-[9px] text-slate-500 truncate">marcus.football@gmail.com</div>
-                  </div>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Footer switch links */}
-        {mode !== 'PROMPT' && (
-          <div className="mt-5 pt-3 border-t border-slate-100 flex flex-col items-center gap-1.5 text-xs text-slate-500">
-            {mode === 'LOGIN' ? (
-              <p>
-                Don't have an account?{' '}
-                <button
-                  type="button"
-                  onClick={() => setMode('SIGNUP')}
-                  className="text-[#009270] font-bold hover:underline"
-                >
-                  Sign Up with Name, Email & Password
-                </button>
-              </p>
-            ) : mode === 'SIGNUP' ? (
-              <p>
+              </>
+            )}
+            {mode === 'signup' && (
+              <>
                 Already have an account?{' '}
                 <button
                   type="button"
-                  onClick={() => setMode('LOGIN')}
-                  className="text-[#009270] font-bold hover:underline"
+                  onClick={() => {
+                    setError('');
+                    setNotice('');
+                    setMode('signin');
+                  }}
+                  className="font-bold text-[#008F72] hover:underline cursor-pointer"
                 >
-                  Sign In
+                  Sign in
                 </button>
-              </p>
-            ) : null}
-
-            <button
-              type="button"
-              onClick={handleContinueAsGuest}
-              className="text-[11px] text-slate-400 hover:text-slate-600 font-semibold hover:underline mt-1"
-            >
-              Skip and continue as Guest →
-            </button>
+              </>
+            )}
+            {mode === 'reset' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setError('');
+                  setNotice('');
+                  setMode('signin');
+                }}
+                className="font-bold text-[#008F72] hover:underline cursor-pointer"
+              >
+                Back to sign in
+              </button>
+            )}
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
