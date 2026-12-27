@@ -147,6 +147,7 @@ interface GuestPreferences {
   favoriteMatchIds: string[];
   preferredCategory: GlobalGenderFilter;
   preferredTimezone: string;
+  spoilerFree: boolean;
   privacySettings: {
     adConsent: boolean;
     analyticsConsent: boolean;
@@ -161,6 +162,7 @@ const DEFAULT_GUEST_PREFS: GuestPreferences = {
   favoriteMatchIds: [],
   preferredCategory: 'ALL',
   preferredTimezone: getBrowserTimezone(),
+  spoilerFree: false,
   privacySettings: {
     adConsent: true,
     analyticsConsent: true,
@@ -193,6 +195,7 @@ function readGuestPrefs(): GuestPreferences {
         preferredTimezone: typeof parsed.preferredTimezone === 'string' && parsed.preferredTimezone
           ? parsed.preferredTimezone
           : getBrowserTimezone(),
+        spoilerFree: Boolean(parsed.spoilerFree),
         privacySettings: {
           adConsent: parsed.privacySettings?.adConsent !== false,
           analyticsConsent: parsed.privacySettings?.analyticsConsent !== false,
@@ -244,6 +247,10 @@ interface AppContextType {
   setPreferredCategory: (cat: GlobalGenderFilter) => void;
   preferredTimezone: string;
   setPreferredTimezone: (tz: string) => void;
+  spoilerFree: boolean;
+  setSpoilerFree: (enabled: boolean) => void;
+  followedTeamIds: string[];
+  followedMatchIds: string[];
   privacySettings: { adConsent: boolean; analyticsConsent: boolean };
   updatePrivacySettings: (updates: Partial<{ adConsent: boolean; analyticsConsent: boolean }>) => void;
 
@@ -401,9 +408,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [introModalOpen, setIntroModalOpen] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
-      if (isStandaloneEditorialPath(window.location.pathname) || isAccountPath(window.location.pathname)) return false;
-      const seen = localStorage.getItem('footbuzz_intro_seen');
-      return seen !== 'true';
+      const path = window.location.pathname || '';
+      const params = new URLSearchParams(window.location.search || '');
+      if (
+        isStandaloneEditorialPath(path) ||
+        isAccountPath(path) ||
+        path.includes('/match') ||
+        path.includes('/news') ||
+        params.has('match') ||
+        params.has('matchId') ||
+        params.has('news')
+      ) {
+        return false;
+      }
+      try {
+        return localStorage.getItem('footbuzz_intro_seen') !== 'true';
+      } catch {
+        return false;
+      }
     }
     return false;
   });
@@ -933,6 +955,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addToast('Timezone Updated', `Kickoff times now shown in ${tz}.`, 'INFO');
   };
 
+  const spoilerFree = Boolean(guestPrefs.spoilerFree);
+  const setSpoilerFree = (enabled: boolean) => {
+    setGuestPrefs((prev) => ({ ...prev, spoilerFree: enabled }));
+  };
+
+  const followedTeamIds = user
+    ? [...(user.favoriteTeamIds || []), ...(user.favoriteNationalTeamIds || [])]
+    : [...(guestPrefs.favoriteTeamIds || []), ...(guestPrefs.favoriteNationalTeamIds || [])];
+  const followedMatchIds = user ? (user.favoriteMatchIds || []) : (guestPrefs.favoriteMatchIds || []);
+
   const privacySettings = user?.privacySettings || guestPrefs.privacySettings;
   const updatePrivacySettings = (updates: Partial<{ adConsent: boolean; analyticsConsent: boolean }>) => {
     const next = {
@@ -1194,6 +1226,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setPreferredCategory,
         preferredTimezone,
         setPreferredTimezone,
+        spoilerFree,
+        setSpoilerFree,
+        followedTeamIds,
+        followedMatchIds,
         privacySettings,
         updatePrivacySettings,
         currentTab,

@@ -32,7 +32,7 @@ export const MultiMatchDashboard: React.FC<MultiMatchDashboardProps> = ({
   const activeMatches = matches.filter((m) => selectedMatchIds.includes(m.id)).slice(0, 4);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
       <div className="relative w-full max-w-5xl rounded-3xl bg-white border border-slate-200 shadow-2xl text-slate-900 overflow-hidden flex flex-col max-h-[94vh]">
         {/* Header */}
         <div className="bg-gradient-to-r from-slate-900 via-[#0d2818] to-[#009270] text-white p-6 relative shrink-0 space-y-2">
@@ -68,10 +68,9 @@ export const MultiMatchDashboard: React.FC<MultiMatchDashboardProps> = ({
                 <span className="font-bold text-[#009270] truncate max-w-[180px]">
                   {m.competitionName}
                 </span>
-                <span className="font-mono font-bold text-slate-500">
+                <span className="font-semibold tabular-nums text-slate-500">
                   {m.status === 'LIVE' ? (
-                    <span className="text-rose-600 flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-rose-600 animate-ping" />
+                    <span className="px-2 py-0.5 rounded bg-[#F5A524] text-[#0B1210] font-bold text-[11px]">
                       LIVE
                     </span>
                   ) : (
@@ -84,19 +83,19 @@ export const MultiMatchDashboard: React.FC<MultiMatchDashboardProps> = ({
               <div className="space-y-2 py-1">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 min-w-0">
-                    <ClubCrest name={m.homeTeam.name} code={m.homeTeam.code} size="xs" />
+                    <ClubCrest name={m.homeTeam.name} teamId={m.homeTeam.id} crestUrl={m.homeTeam.crestUrl} code={m.homeTeam.code} size="xs" />
                     <span className="font-extrabold text-sm text-slate-900 truncate">
                       {m.homeTeam.name}
                     </span>
                   </div>
-                  <span className="font-mono font-black text-base text-slate-900">
+                  <span className="font-mono font-black text-base text-slate-900 tabular-nums">
                     {m.score.home !== null ? m.score.home : '—'}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 min-w-0">
-                    <ClubCrest name={m.awayTeam.name} code={m.awayTeam.code} size="xs" />
+                    <ClubCrest name={m.awayTeam.name} teamId={m.awayTeam.id} crestUrl={m.awayTeam.crestUrl} code={m.awayTeam.code} size="xs" />
                     <span className="font-extrabold text-sm text-slate-900 truncate">
                       {m.awayTeam.name}
                     </span>

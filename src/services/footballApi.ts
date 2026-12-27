@@ -12,7 +12,7 @@ import { PLAYERS_DATA } from '../data/players';
 import { HISTORIC_TOURNAMENTS } from '../data/history';
 import { FOOTBALL_CONCEPTS } from '../data/concepts';
 import { fetchEspnProviderMatches, fetchEspnMultiLeagueMatches, searchVerifiedMatches, isValidEspnMatch } from '../server/espnService.js';
-import { deduplicateMatches } from '../utils/footballClassification';
+import { deduplicateMatches, reclassifyMatch, validateMatchIntegrity } from '../utils/footballClassification';
 
 export interface SearchResults {
   query: string;
@@ -81,6 +81,14 @@ export class FootballDataService {
     return this.currentRequestedDate;
   }
 
+  private normalizeMatches(rawMatches: Match[]): Match[] {
+    const cleaned = rawMatches
+      .filter(isValidEspnMatch)
+      .map((m) => reclassifyMatch(m))
+      .filter((m) => validateMatchIntegrity(m));
+    return deduplicateMatches(cleaned);
+  }
+
   /**
    * Asynchronously queries the backend real football data API (/api/matches).
    */
@@ -108,14 +116,14 @@ export class FootballDataService {
         if (contentType.includes('application/json')) {
           const data = await res.json();
           if (Array.isArray(data.matches)) {
-            this.matches = deduplicateMatches(data.matches.filter(isValidEspnMatch));
+            this.matches = this.normalizeMatches(data.matches);
             for (const m of this.matches) {
               this.matchCache.set(m.id, m);
             }
             this.lastUpdated = data.lastUpdated || new Date().toISOString();
           } else {
             const espnLive = await fetchEspnProviderMatches(targetDate);
-            this.matches = deduplicateMatches(espnLive.filter(isValidEspnMatch));
+            this.matches = this.normalizeMatches(espnLive);
             for (const m of this.matches) {
               this.matchCache.set(m.id, m);
             }
@@ -123,14 +131,14 @@ export class FootballDataService {
         } else {
           // Direct ESPN provider call if static SPA rewrite returns HTML
           const espnLive = await fetchEspnProviderMatches(targetDate);
-          this.matches = deduplicateMatches(espnLive.filter(isValidEspnMatch));
+          this.matches = this.normalizeMatches(espnLive);
           for (const m of this.matches) {
             this.matchCache.set(m.id, m);
           }
         }
       } else {
         const espnLive = await fetchEspnProviderMatches(targetDate);
-        this.matches = deduplicateMatches(espnLive.filter(isValidEspnMatch));
+        this.matches = this.normalizeMatches(espnLive);
         for (const m of this.matches) {
           this.matchCache.set(m.id, m);
         }
@@ -140,7 +148,7 @@ export class FootballDataService {
       console.warn('Backend fetch notice, executing direct ESPN provider pipeline:', err?.message || err);
       try {
         const espnLive = await fetchEspnProviderMatches(targetDate);
-        this.matches = espnLive.filter(isValidEspnMatch);
+        this.matches = this.normalizeMatches(espnLive);
         for (const m of this.matches) {
           this.matchCache.set(m.id, m);
         }
@@ -198,14 +206,15 @@ export class FootballDataService {
 
   public cacheMatch(match: Match): void {
     if (match && match.id) {
-      this.matchCache.set(match.id, match);
-      const cleanId = match.id.replace(/^(espn-|fd-)/, '');
-      this.matchCache.set(cleanId, match);
-      this.matchCache.set(`espn-${cleanId}`, match);
-      if (match.providerMatchId) {
-        this.matchCache.set(match.providerMatchId, match);
-        const cleanProv = match.providerMatchId.replace(/^(espn-|fd-)/, '');
-        this.matchCache.set(cleanProv, match);
+      const normalized = reclassifyMatch(match);
+      this.matchCache.set(normalized.id, normalized);
+      const cleanId = normalized.id.replace(/^(espn-|fd-)/, '');
+      this.matchCache.set(cleanId, normalized);
+      this.matchCache.set(`espn-${cleanId}`, normalized);
+      if (normalized.providerMatchId) {
+        this.matchCache.set(normalized.providerMatchId, normalized);
+        const cleanProv = normalized.providerMatchId.replace(/^(espn-|fd-)/, '');
+        this.matchCache.set(cleanProv, normalized);
       }
     }
   }
@@ -213,7 +222,7 @@ export class FootballDataService {
   public async fetchMatchById(id: string): Promise<Match | null> {
     const existing = this.getMatchById(id);
     if (existing && existing.statistics && existing.events && existing.events.length > 0) {
-      return existing;
+      return reclassifyMatch(existing);
     }
 
     try {
@@ -222,17 +231,18 @@ export class FootballDataService {
       if (res.ok) {
         const data = await res.json();
         if (data.match) {
-          this.cacheMatch(data.match);
-          return data.match;
+          const normalized = reclassifyMatch(data.match);
+          this.cacheMatch(normalized);
+          return normalized;
         }
         if (existing) {
-          return existing;
+          return reclassifyMatch(existing);
         }
       }
     } catch (e) {
       console.error('Error fetching match by ID:', e);
     }
-    return existing || null;
+    return existing ? reclassifyMatch(existing) : null;
   }
 
   public getHistoricalMatches(): Match[] {
@@ -394,7 +404,7 @@ export class FootballDataService {
         const contentType = res.headers.get('content-type') || '';
         if (contentType.includes('application/json')) {
           const data = await res.json();
-          const matches = data.matches || [];
+          const matches = Array.isArray(data.matches) ? this.normalizeMatches(data.matches) : [];
           for (const m of matches) {
             this.matchCache.set(m.id, m);
           }
@@ -414,7 +424,8 @@ export class FootballDataService {
       console.error('Search error:', err);
     }
 
-    const { matches, teams, players, notice } = await searchVerifiedMatches(rawQuery);
+    const { matches: rawMatches, teams, players, notice } = await searchVerifiedMatches(rawQuery);
+    const matches = this.normalizeMatches(rawMatches);
     for (const m of matches) {
       this.matchCache.set(m.id, m);
     }

@@ -8,13 +8,13 @@
 import { Match, MatchStatus } from '../types/football.js';
 import { isNationalTeam } from '../utils/flagUtils.js';
 import {
-  classifyFootballCategory,
   deduplicateMatches,
+  lookupCompetitionMetadata,
   normalizeMatchStatus,
   resolveCompetitionCategory,
-  resolveCompetitionName,
+  validateMatchIntegrity,
 } from '../utils/footballClassification.js';
-import { parseEspnEvent } from './espnService.js';
+import { parseEspnEvent, type EspnLeagueMeta } from './espnService.js';
 
 // In-memory cache for live matches (20-second TTL)
 const cache = new Map<string, { data: any; timestamp: number }>();
@@ -116,24 +116,35 @@ export async function fetchRealProviderMatches(dateStr: string): Promise<Match[]
               const matchDate = hasValidDate ? matchDateObj.toISOString().split('T')[0] : dateStr;
               const matchTime = hasValidDate ? matchDateObj.toISOString().slice(11, 16) : '00:00';
               const kickoffTimestamp = hasValidDate ? matchDateObj.getTime() : undefined;
-              const compCode = String(m.competition?.code || 'comp-general').toLowerCase();
-              const compName = resolveCompetitionName(m.competition?.name, undefined, undefined, compCode);
+              const compCode = String(m.competition?.code || 'other').toLowerCase();
+              const compMeta = lookupCompetitionMetadata({
+                leagueId: m.competition?.id ? String(m.competition.id) : undefined,
+                slug: compCode,
+                name: m.competition?.name,
+                homeTeamName: m.homeTeam.name,
+                awayTeamName: m.awayTeam.name,
+              });
+              const compName = compMeta.displayName;
               const homeIsNat = isNationalTeam(m.homeTeam.name, m.area?.name);
               const awayIsNat = isNationalTeam(m.awayTeam.name, m.area?.name);
 
-              matches.push({
+              const fdMatch: Match = {
                 id: providerId,
                 providerMatchId: String(m.id),
-                competitionId: compCode,
+                leagueId: compMeta.leagueId,
+                competitionSlug: compMeta.slug,
+                competitionId: compMeta.entry ? `comp-${compMeta.entry.slug}` : compCode,
                 competitionName: compName,
+                competitionCountry: compMeta.country || m.area?.name || undefined,
                 competitionCategory: resolveCompetitionCategory(compName, compCode, homeIsNat, awayIsNat),
                 competitionEmblem: m.competition?.emblem || undefined,
-                gender: classifyFootballCategory({
-                  competitionSlug: compCode,
-                  competitionName: compName,
-                  homeTeamName: m.homeTeam.name,
-                  awayTeamName: m.awayTeam.name,
-                }),
+                gender: compMeta.gender,
+                ageGroup: compMeta.ageGroup,
+                competitionScope: compMeta.scope,
+                competitionFormat: compMeta.format,
+                priorityTier: compMeta.tier,
+                sortPriority: compMeta.priority,
+                sourceVerified: true,
                 statusNormalized: normalizeMatchStatus(status),
                 kickoffTimestamp,
                 season: String(m.season?.startDate?.split('-')[0] || new Date().getFullYear()),
@@ -162,17 +173,20 @@ export async function fetchRealProviderMatches(dateStr: string): Promise<Match[]
                   isNational: awayIsNat,
                 },
                 score: {
-                  home: isScheduled || isPostponed || isCancelled ? null : m.score?.fullTime?.home ?? 0,
-                  away: isScheduled || isPostponed || isCancelled ? null : m.score?.fullTime?.away ?? 0,
+                  home: isScheduled || isPostponed || isCancelled ? null : (m.score?.fullTime?.home ?? null),
+                  away: isScheduled || isPostponed || isCancelled ? null : (m.score?.fullTime?.away ?? null),
                   htHome: m.score?.halfTime?.home ?? undefined,
                   htAway: m.score?.halfTime?.away ?? undefined,
                 },
-                venue: m.venue || 'Stadium',
+                venue: m.venue || '',
                 city: m.area?.name || '',
                 referee: m.referees?.[0]?.name || undefined,
                 events: [],
                 ticketInfo: { available: false, providerName: '', ticketUrl: '', officialOrAuthorized: false },
-              });
+              };
+              if (validateMatchIntegrity(fdMatch)) {
+                matches.push(fdMatch);
+              }
             }
           }
         }
@@ -192,10 +206,18 @@ export async function fetchRealProviderMatches(dateStr: string): Promise<Match[]
 
     if (res.ok) {
       const data: any = await res.json();
+      const firstLeague = Array.isArray(data.leagues) ? data.leagues[0] : undefined;
+      const leagueMeta: EspnLeagueMeta = {
+        id: firstLeague?.id ? String(firstLeague.id) : undefined,
+        slug: firstLeague?.slug || undefined,
+        name: firstLeague?.name || undefined,
+        emblem: firstLeague?.logos?.[0]?.href || undefined,
+        gender: firstLeague?.gender || undefined,
+      };
       if (Array.isArray(data.events)) {
         for (const ev of data.events) {
-          const parsed = parseEspnEvent(ev, dateStr);
-          if (parsed && !seenMatchIds.has(parsed.id)) {
+          const parsed = parseEspnEvent(ev, dateStr, leagueMeta);
+          if (parsed && !seenMatchIds.has(parsed.id) && validateMatchIntegrity(parsed)) {
             seenMatchIds.add(parsed.id);
             matches.push(parsed);
           }

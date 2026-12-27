@@ -8,6 +8,7 @@
 import React, { useState } from 'react';
 import { Music, Volume2, Play, Pause, X, Sparkles, Trophy } from 'lucide-react';
 import { ClubCrest } from '../common/ClubCrest';
+import { TEAMS_DATA } from '../../data/teams';
 
 interface ChantItem {
   id: string;
@@ -102,7 +103,7 @@ export const ChantsJukeboxModal: React.FC<{ isOpen: boolean; onClose: () => void
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
       <div className="relative w-full max-w-2xl rounded-3xl bg-white border border-slate-200 shadow-2xl text-slate-900 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="bg-gradient-to-r from-emerald-950 via-slate-900 to-[#009270] text-white p-6 relative shrink-0">
@@ -141,7 +142,13 @@ export const ChantsJukeboxModal: React.FC<{ isOpen: boolean; onClose: () => void
                   : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
               }`}
             >
-              <ClubCrest code={chant.club.substring(0, 3)} name={chant.club} size="xs" />
+              <ClubCrest
+                code={chant.club.substring(0, 3)}
+                name={chant.club}
+                teamId={chant.clubId}
+                crestUrl={TEAMS_DATA.find((t) => t.id === chant.clubId)?.crestUrl}
+                size="xs"
+              />
               <span>{chant.club}</span>
             </button>
           ))}
@@ -162,9 +169,9 @@ export const ChantsJukeboxModal: React.FC<{ isOpen: boolean; onClose: () => void
 
             <button
               onClick={() => setIsPlayingSim(!isPlayingSim)}
-              className={`px-4 py-2 rounded-xl font-black text-xs flex items-center gap-2 shrink-0 transition-all ${
+              className={`px-4 py-2 rounded-xl font-black text-xs flex items-center gap-2 shrink-0 transition-colors ${
                 isPlayingSim
-                  ? 'bg-amber-500 text-slate-950 animate-pulse'
+                  ? 'bg-[#F5A524] text-[#0B1210]'
                   : 'bg-[#009270] text-white hover:bg-[#028060]'
               }`}
             >

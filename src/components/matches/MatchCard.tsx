@@ -1,39 +1,39 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * FootBuzz 2.0 Compact, Readable Match Card
- * - Explicit competition name + football category badge (Men's / Women's / Youth / Unclassified)
- * - Local timezone kickoff formatting via preferredTimezone
- * - Selective live red (#EF4444) strictly for active live indicators
+ * FootBuzz Unified Compact Match Card
+ * - High-contrast dark card surface (#0B1210) with emerald (#009270) identity
+ * - Amber (#F5A524) LIVE badge with dark text (>=4.5:1 contrast)
+ * - Hides category badge for unknown competitions (never shows "Unclassified")
+ * - Supports spoiler-free mode, real broadcast "Where to watch", and null-safe scores
  */
 
-import React, { useState } from 'react';
-import { Heart, Bell, Share2, Ticket } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Heart, Bell, Share2, Tv } from 'lucide-react';
 import { Match } from '../../types/football';
 import { ClubCrest } from '../common/ClubCrest';
-import { TicketModal } from '../common/TicketModal';
 import { MatchShareModal } from './MatchShareModal';
 import { useApp } from '../../context/AppContext';
-import { getMatchCountdown } from '../../utils/footballUtils';
 import {
   formatKickoffTime,
-  getCategoryShortLabel,
+  isYouthAgeGroup,
   normalizeMatchStatus,
 } from '../../utils/footballClassification';
 import { footballApi } from '../../services/footballApi';
 
-function getCategoryBadgeClasses(gender?: string): string {
-  const g = (gender || 'UNKNOWN').toUpperCase();
-  if (g === 'WOMEN') return 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800';
-  if (g === 'YOUTH') return 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800';
-  if (g === 'MEN') return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
-  return 'bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800';
+function getVisibleCategoryLabel(match: Match): string | null {
+  if (isYouthAgeGroup(match.ageGroup)) return 'Youth';
+  const g = (match.gender || 'UNKNOWN').toUpperCase();
+  if (g === 'WOMEN') return "Women's";
+  if (g === 'MIXED') return 'Mixed';
+  // Never display "Unclassified" or crowd every Men's card unnecessarily
+  return null;
 }
 
 export const MatchCard: React.FC<{
   match: Match;
   variant?: 'default' | 'strip' | 'featured';
-}> = ({ match, variant = 'default' }) => {
+}> = ({ match }) => {
   const {
     navigateTo,
     isMatchFollowed,
@@ -41,10 +41,22 @@ export const MatchCard: React.FC<{
     remindedMatchIds,
     toggleMatchReminder,
     preferredTimezone,
+    spoilerFree,
   } = useApp();
 
-  const [ticketModalOpen, setTicketModalOpen] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [scoreFlash, setScoreFlash] = useState(false);
+  const prevScoreRef = useRef<string>(`${match.score.home ?? ''}-${match.score.away ?? ''}`);
+
+  useEffect(() => {
+    const nextKey = `${match.score.home ?? ''}-${match.score.away ?? ''}`;
+    if (prevScoreRef.current !== nextKey) {
+      prevScoreRef.current = nextKey;
+      setScoreFlash(true);
+      const t = window.setTimeout(() => setScoreFlash(false), 850);
+      return () => window.clearTimeout(t);
+    }
+  }, [match.score.home, match.score.away]);
 
   const isFollowed = isMatchFollowed(match.id);
   const isReminded = remindedMatchIds.includes(match.id);
@@ -57,15 +69,11 @@ export const MatchCard: React.FC<{
   const isCancelled = normStatus === 'CANCELLED';
 
   const localKickoff = formatKickoffTime(match, preferredTimezone);
-  const categoryLabel = getCategoryShortLabel(match.gender);
-  const countdown = getMatchCountdown(match.date, match.time, match.kickoffTimestamp, match.timezone);
-
-  const goalEvents = Array.isArray(match.events)
-    ? match.events.filter((e) => e.type === 'GOAL' || e.type === 'PENALTY_GOAL')
-    : [];
+  const categoryBadge = getVisibleCategoryLabel(match);
 
   const homeScore = match.score.home;
   const awayScore = match.score.away;
+  const hasRealScores = homeScore !== null && homeScore !== undefined && awayScore !== null && awayScore !== undefined;
 
   const openMatch = () => {
     footballApi.cacheMatch(match);
@@ -80,137 +88,71 @@ export const MatchCard: React.FC<{
   else if (isPostponed) statusLabel = 'Postponed';
   else if (isCancelled) statusLabel = 'Cancelled';
 
-  let headline = '';
-  if (isLive) {
-    if (homeScore !== null && awayScore !== null) {
-      if (homeScore > awayScore) headline = `${match.homeTeam.shortName} lead`;
-      else if (awayScore > homeScore) headline = `${match.awayTeam.shortName} lead`;
-      else headline = 'Scores level';
-    } else {
-      headline = 'In progress';
-    }
-  } else if (isFinished) {
-    if (homeScore !== null && awayScore !== null) {
-      if (homeScore > awayScore) headline = `${match.homeTeam.shortName} won`;
-      else if (awayScore > homeScore) headline = `${match.awayTeam.shortName} won`;
-      else headline = 'Draw';
-    } else {
-      headline = 'Full Time';
-    }
-  } else if (isPostponed) {
-    headline = match.postponedReason || 'Match postponed';
-  } else if (isCancelled) {
-    headline = 'Match cancelled';
-  } else {
-    headline = countdown.isUpcoming ? countdown.text : `${match.venue || match.city || 'Scheduled'}`;
-  }
+  const displayCompetition =
+    match.competitionName && match.competitionName !== 'Unclassified Competition'
+      ? match.competitionName
+      : 'Other';
 
-  // Strip Variant (horizontal scroller)
-  if (variant === 'strip') {
-    return (
-      <div
-        onClick={openMatch}
-        className="w-[268px] shrink-0 bg-white dark:bg-[#0d1f2f] rounded-xl border border-slate-200 dark:border-slate-700/80 hover:border-[#008F72] p-3 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between select-none"
-      >
-        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-          <div className="min-w-0 flex items-center gap-1.5">
-            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold border shrink-0 ${getCategoryBadgeClasses(match.gender)}`}>
-              {categoryLabel}
-            </span>
-            <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate">
-              {match.competitionName}
-            </span>
-          </div>
+  const whereToWatchText =
+    Array.isArray(match.whereToWatch) && match.whereToWatch.length > 0
+      ? match.whereToWatch.join(', ')
+      : null;
 
-          {isLive ? (
-            <span className="inline-flex items-center gap-1 font-mono font-bold text-[#EF4444] text-[10px] shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#EF4444] animate-live" />
-              {statusLabel}
-            </span>
-          ) : (
-            <span className={`font-mono text-[10px] font-bold shrink-0 ${
-              isPostponed || isCancelled ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'
-            }`}>
-              {statusLabel}
-            </span>
-          )}
-        </div>
-
-        <div className="py-2 space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <ClubCrest name={match.homeTeam.name} code={match.homeTeam.code} country={match.homeTeam.country} crestUrl={match.homeTeam.crestUrl} size="xs" />
-              <span className="text-xs font-bold text-slate-900 dark:text-white truncate">{match.homeTeam.shortName}</span>
-            </div>
-            <span className={`font-mono text-sm font-black tabular-nums ${isLive ? 'text-[#EF4444]' : 'text-slate-900 dark:text-white'}`}>
-              {isLive || isFinished ? (homeScore ?? 0) : '—'}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <ClubCrest name={match.awayTeam.name} code={match.awayTeam.code} country={match.awayTeam.country} crestUrl={match.awayTeam.crestUrl} size="xs" />
-              <span className="text-xs font-bold text-slate-900 dark:text-white truncate">{match.awayTeam.shortName}</span>
-            </div>
-            <span className={`font-mono text-sm font-black tabular-nums ${isLive ? 'text-[#EF4444]' : 'text-slate-900 dark:text-white'}`}>
-              {isLive || isFinished ? (awayScore ?? 0) : '—'}
-            </span>
-          </div>
-        </div>
-
-        <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1 text-[11px]">
-          <span className="font-medium text-slate-500 dark:text-slate-400 truncate">{headline}</span>
-          <span className="text-[#008F72] font-bold shrink-0">Details →</span>
-        </div>
-      </div>
-    );
-  }
-
-  // Standard & Featured Card
-  const homeGoals = goalEvents.filter((g) => g.isHomeTeam || g.teamId === match.homeTeam.id);
-  const awayGoals = goalEvents.filter((g) => !g.isHomeTeam && g.teamId !== match.homeTeam.id);
+  const showScoreValue = (val: number | null | undefined) => {
+    if (spoilerFree && (isLive || isFinished)) return '•';
+    if (isLive || isFinished) return val !== null && val !== undefined ? String(val) : '—';
+    return '—';
+  };
 
   return (
     <>
       <article
         onClick={openMatch}
-        className={`group bg-white dark:bg-[#0d1f2f] rounded-xl border transition-all cursor-pointer select-none p-4 space-y-3 shadow-xs hover:shadow-md ${
-          variant === 'featured'
-            ? 'border-[#008F72]/50 hover:border-[#008F72]'
-            : 'border-slate-200 dark:border-slate-700/80 hover:border-[#008F72]'
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openMatch();
+          }
+        }}
+        className={`group bg-[#0B1210] text-white rounded-xl border border-[#1E2E28] hover:border-[#009270] transition-colors cursor-pointer p-3.5 sm:p-4 space-y-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#009270] ${
+          scoreFlash ? 'animate-score-flash' : ''
         }`}
       >
-        {/* Top Metadata Row */}
-        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border shrink-0 ${getCategoryBadgeClasses(match.gender)}`}>
-              {categoryLabel}
-            </span>
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">
-              {match.competitionName}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1 shrink-0">
+        {/* Top Row: Time/Status + Competition + Actions */}
+        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#1E2E28]">
+          <div className="flex items-center gap-2 min-w-0">
             {isLive ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-[#EF4444] font-mono font-bold text-[11px]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#EF4444] animate-live" />
+              <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded bg-[#F5A524] text-[#0B1210] font-bold text-xs tabular-nums">
                 {statusLabel}
               </span>
             ) : isFinished ? (
-              <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[10px] uppercase">
+              <span className="shrink-0 px-2 py-0.5 rounded bg-[#182621] text-slate-200 font-semibold text-xs tabular-nums">
                 FT
               </span>
             ) : isPostponed || isCancelled ? (
-              <span className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold text-[10px] uppercase">
+              <span className="shrink-0 px-2 py-0.5 rounded bg-[#3A280A] text-[#F5A524] font-semibold text-xs">
                 {statusLabel}
               </span>
             ) : (
-              <span className="px-2 py-0.5 rounded bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-mono font-bold text-[11px]">
+              <span className="shrink-0 text-xs font-semibold text-emerald-300 tabular-nums">
                 {localKickoff}
               </span>
             )}
 
+            <span className="text-xs font-medium text-slate-300 truncate" title={displayCompetition}>
+              {displayCompetition}
+            </span>
+
+            {categoryBadge && (
+              <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#162721] text-emerald-300 border border-[#009270]/40 text-[11px] font-semibold">
+                {categoryBadge}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={(e) => {
@@ -218,10 +160,10 @@ export const MatchCard: React.FC<{
                 toggleFollowMatch(match.id);
               }}
               aria-label={isFollowed ? 'Remove match from favourites' : 'Save match to favourites'}
-              className={`p-1.5 rounded-lg border transition-all cursor-pointer active:scale-95 ${
+              className={`min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg border transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#009270] ${
                 isFollowed
-                  ? 'bg-[#008F72]/10 text-[#008F72] border-[#008F72]/40'
-                  : 'bg-slate-50 dark:bg-slate-800/80 text-slate-400 hover:text-slate-600 border-slate-200 dark:border-slate-700'
+                  ? 'bg-[#009270]/25 text-emerald-300 border-[#009270]'
+                  : 'bg-[#131F1B] text-slate-300 hover:text-white border-[#1E2E28]'
               }`}
             >
               <Heart className={`w-3.5 h-3.5 ${isFollowed ? 'fill-current' : ''}`} />
@@ -235,13 +177,13 @@ export const MatchCard: React.FC<{
                   toggleMatchReminder(match.id);
                 }}
                 aria-label={isReminded ? 'Remove kickoff reminder' : 'Set kickoff reminder'}
-                className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
+                className={`min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg border transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#009270] ${
                   isReminded
-                    ? 'bg-amber-50 text-amber-700 border-amber-300'
-                    : 'bg-slate-50 dark:bg-slate-800/80 text-slate-400 hover:text-slate-600 border-slate-200 dark:border-slate-700'
+                    ? 'bg-[#F5A524]/20 text-[#F5A524] border-[#F5A524]/50'
+                    : 'bg-[#131F1B] text-slate-300 hover:text-white border-[#1E2E28]'
                 }`}
               >
-                <Bell className={`w-3.5 h-3.5 ${isReminded ? 'fill-current text-[#FFB800]' : ''}`} />
+                <Bell className={`w-3.5 h-3.5 ${isReminded ? 'fill-current' : ''}`} />
               </button>
             )}
 
@@ -252,79 +194,94 @@ export const MatchCard: React.FC<{
                 setShareModalOpen(true);
               }}
               aria-label="Share match"
-              className="p-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 text-slate-400 hover:text-slate-600 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[#131F1B] text-slate-300 hover:text-white border border-[#1E2E28] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#009270]"
             >
               <Share2 className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Teams & Scoreline */}
-        <div className="space-y-2">
-          <div>
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <ClubCrest name={match.homeTeam.name} code={match.homeTeam.code} country={match.homeTeam.country} crestUrl={match.homeTeam.crestUrl} size="sm" />
-                <span className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#008F72] transition-colors truncate">
-                  {match.homeTeam.name}
-                </span>
-              </div>
-              <span className={`font-mono text-lg font-black tabular-nums ${isLive ? 'text-[#EF4444]' : 'text-slate-900 dark:text-white'}`}>
-                {isLive || isFinished ? (homeScore ?? 0) : '—'}
-              </span>
-            </div>
-            {(isLive || isFinished) && homeGoals.length > 0 && (
-              <div className="pl-9 text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                ⚽ {homeGoals.map((g) => `${g.playerName} ${g.minute}'`).join(', ')}
-              </div>
-            )}
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <ClubCrest name={match.awayTeam.name} code={match.awayTeam.code} country={match.awayTeam.country} crestUrl={match.awayTeam.crestUrl} size="sm" />
-                <span className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#008F72] transition-colors truncate">
-                  {match.awayTeam.name}
-                </span>
-              </div>
-              <span className={`font-mono text-lg font-black tabular-nums ${isLive ? 'text-[#EF4444]' : 'text-slate-900 dark:text-white'}`}>
-                {isLive || isFinished ? (awayScore ?? 0) : '—'}
-              </span>
-            </div>
-            {(isLive || isFinished) && awayGoals.length > 0 && (
-              <div className="pl-9 text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                ⚽ {awayGoals.map((g) => `${g.playerName} ${g.minute}'`).join(', ')}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Bottom Footer Row */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-slate-500 dark:text-slate-400 truncate">{headline}</span>
-          <div className="flex items-center gap-2 shrink-0">
-            {isScheduled && match.ticketInfo?.available && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setTicketModalOpen(true);
-                }}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-[#006B57] dark:text-emerald-300 text-[11px] font-bold border border-emerald-200 dark:border-emerald-800 cursor-pointer"
+        {/* Teams & Scores Row */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <ClubCrest
+                name={match.homeTeam.name}
+                teamId={match.homeTeam.id}
+                code={match.homeTeam.code}
+                country={match.homeTeam.country}
+                crestUrl={match.homeTeam.crestUrl}
+                size="sm"
+                className="w-8 h-8 md:w-10 md:h-10"
+              />
+              <span
+                className="font-semibold text-sm sm:text-base text-white group-hover:text-emerald-300 transition-colors truncate"
+                title={match.homeTeam.name}
               >
-                <Ticket className="w-3 h-3" />
-                <span>Tickets</span>
-              </button>
-            )}
-            <span className="text-[#008F72] font-bold text-[11px] group-hover:translate-x-0.5 transition-transform">
-              Match Centre →
+                {match.homeTeam.name}
+              </span>
+            </div>
+            <span
+              className={`text-lg sm:text-xl font-extrabold tabular-nums shrink-0 ${
+                isLive && !spoilerFree ? 'text-[#F5A524]' : 'text-white'
+              }`}
+            >
+              {showScoreValue(homeScore)}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <ClubCrest
+                name={match.awayTeam.name}
+                teamId={match.awayTeam.id}
+                code={match.awayTeam.code}
+                country={match.awayTeam.country}
+                crestUrl={match.awayTeam.crestUrl}
+                size="sm"
+                className="w-8 h-8 md:w-10 md:h-10"
+              />
+              <span
+                className="font-semibold text-sm sm:text-base text-white group-hover:text-emerald-300 transition-colors truncate"
+                title={match.awayTeam.name}
+              >
+                {match.awayTeam.name}
+              </span>
+            </div>
+            <span
+              className={`text-lg sm:text-xl font-extrabold tabular-nums shrink-0 ${
+                isLive && !spoilerFree ? 'text-[#F5A524]' : 'text-white'
+              }`}
+            >
+              {showScoreValue(awayScore)}
             </span>
           </div>
         </div>
+
+        {/* Footer: Broadcast (when ESPN provides it) & Match Centre hint */}
+        <div className="pt-2 border-t border-[#1E2E28] flex items-center justify-between gap-2 text-xs">
+          <div className="min-w-0 flex items-center gap-1.5 text-slate-300">
+            {whereToWatchText ? (
+              <>
+                <Tv className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span className="truncate" title={`Where to watch: ${whereToWatchText}`}>
+                  Where to watch: {whereToWatchText}
+                </span>
+              </>
+            ) : spoilerFree && (isLive || isFinished) ? (
+              <span>Scores hidden (spoiler-free)</span>
+            ) : (isLive || isFinished) && !hasRealScores ? (
+              <span>Data unavailable</span>
+            ) : (
+              <span className="truncate">{match.venue || match.city || (isScheduled ? 'Scheduled' : 'Final')}</span>
+            )}
+          </div>
+          <span className="text-emerald-300 font-semibold shrink-0">
+            Details
+          </span>
+        </div>
       </article>
 
-      <TicketModal match={match} isOpen={ticketModalOpen} onClose={() => setTicketModalOpen(false)} />
       <MatchShareModal match={match} isOpen={shareModalOpen} onClose={() => setShareModalOpen(false)} />
     </>
   );

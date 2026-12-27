@@ -44,7 +44,7 @@ export const CompetitionDetailPage: React.FC<{ competitionId: string }> = ({ com
       </button>
 
       {/* Header Banner */}
-      <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 shadow-xs">
+      <div className="rounded-2xl bg-white border border-slate-200 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 shadow-xs">
         <div className="flex items-center gap-4">
           <CompetitionBadge
             id={comp.id}
@@ -106,7 +106,10 @@ export const CompetitionDetailPage: React.FC<{ competitionId: string }> = ({ com
 
       {/* 1. STANDINGS TAB */}
       {activeTab === 'standings' && (
-        <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 overflow-hidden shadow-xs">
+        <div className="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-xs">
+          <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-200 text-xs font-semibold text-amber-900">
+            Sample data, not live
+          </div>
           {!comp.standings || comp.standings.length === 0 ? (
             <div className="p-8 text-center text-slate-500 text-xs">
               Standings currently in knockout format or unavailable.
@@ -148,7 +151,7 @@ export const CompetitionDetailPage: React.FC<{ competitionId: string }> = ({ com
                         </span>
                       </td>
                       <td className="py-3 px-4 font-bold text-slate-900 flex items-center gap-2.5">
-                        <ClubCrest name={row.teamName} size="xs" />
+                        <ClubCrest name={row.teamName} teamId={row.teamId} crestUrl={footballApi.getTeamById(row.teamId)?.crestUrl} size="xs" />
                         <span className="hover:text-[#009270] transition-colors">{row.teamName}</span>
                       </td>
                       <td className="py-3 px-2 text-center font-mono text-slate-700">{row.played}</td>
@@ -196,10 +199,15 @@ export const CompetitionDetailPage: React.FC<{ competitionId: string }> = ({ com
 
       {/* 2. TOP SCORERS TAB */}
       {activeTab === 'scorers' && (
-        <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 p-6 space-y-4 shadow-xs">
-          <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-            <Trophy className="w-4 h-4 text-amber-500" /> Golden Boot & Top Goalscorers
-          </h3>
+        <div className="rounded-2xl bg-white border border-slate-200 p-6 space-y-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+              <Trophy className="w-4 h-4 text-amber-500" /> Golden Boot & Top Goalscorers
+            </h3>
+            <span className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-md">
+              Sample data, not live
+            </span>
+          </div>
           {!comp.topScorers || comp.topScorers.length === 0 ? (
             <div className="text-xs text-slate-500 py-6 text-center">
               Top scorer stats unavailable.
@@ -230,10 +238,10 @@ export const CompetitionDetailPage: React.FC<{ competitionId: string }> = ({ com
                   </div>
 
                   <div className="text-right shrink-0">
-                    <div className="font-mono text-base font-black text-[#009270]">
-                      {scorer.goals} <span className="text-[10px] text-slate-500 font-sans font-normal">⚽</span>
+                    <div className="font-mono text-base font-black text-[#009270] tabular-nums">
+                      {scorer.goals} <span className="text-[10px] text-slate-500 font-sans font-normal">goals</span>
                     </div>
-                    <div className="text-[10px] text-slate-500">{scorer.assists} assists · {scorer.matches} apps</div>
+                    <div className="text-[10px] text-slate-500 tabular-nums">{scorer.assists} assists · {scorer.matches} apps</div>
                   </div>
                 </div>
               ))}
@@ -262,7 +270,7 @@ export const CompetitionDetailPage: React.FC<{ competitionId: string }> = ({ com
 
       {/* 4. HISTORY TAB */}
       {activeTab === 'history' && (
-        <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 p-6 space-y-4 shadow-xs">
+        <div className="rounded-2xl bg-white border border-slate-200 p-6 space-y-4 shadow-xs">
           <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
             <History className="w-4 h-4 text-[#009270]" /> Historical Championship Roll
           </h3>

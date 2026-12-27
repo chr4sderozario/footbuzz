@@ -39,9 +39,38 @@ const TOP_FOOTBALLERS = [
   'JJ Gabriel',
 ];
 
+function normalizeNewsUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.search = '';
+    parsed.hash = '';
+    return parsed.toString().replace(/\/+$/, '').toLowerCase();
+  } catch {
+    return rawUrl.split('?')[0].split('#')[0].replace(/\/+$/, '').toLowerCase().trim();
+  }
+}
+
+function normalizeHeadline(headline: string): string {
+  return headline
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stableIdFromSeed(seed: string): string {
+  let hash = 5381;
+  for (let i = 0; i < seed.length; i++) {
+    hash = ((hash << 5) + hash + seed.charCodeAt(i)) >>> 0;
+  }
+  return `news-${hash.toString(36)}`;
+}
+
 export async function fetchVerifiedFootballNews(limit: number = 40): Promise<FootballNewsItem[]> {
   const newsList: FootballNewsItem[] = [];
   const seenIds = new Set<string>();
+  const seenUrls = new Set<string>();
+  const seenHeadlines = new Set<string>();
 
   try {
     const urls = [
@@ -65,13 +94,27 @@ export async function fetchVerifiedFootballNews(limit: number = 40): Promise<Foo
     for (const data of responses) {
       if (Array.isArray(data.articles)) {
         for (const a of data.articles) {
-          const id = String(a.id || a.nowId || Math.random());
-          if (seenIds.has(id)) continue;
-          seenIds.add(id);
-
-          const headline = a.headline || a.title || '';
-          const desc = a.description || '';
+          const headline = (a.headline || a.title || '').trim();
+          const desc = (a.description || '').trim();
           if (!headline) continue;
+
+          const rawLink = a.links?.web?.href || a.link || '';
+          const id = String(
+            a.id ||
+              a.nowId ||
+              stableIdFromSeed(rawLink ? normalizeNewsUrl(rawLink) : normalizeHeadline(headline))
+          );
+
+          const normalizedUrl = rawLink ? normalizeNewsUrl(rawLink) : '';
+          const normalizedHead = normalizeHeadline(headline);
+
+          if (seenIds.has(id)) continue;
+          if (normalizedUrl && seenUrls.has(normalizedUrl)) continue;
+          if (normalizedHead && seenHeadlines.has(normalizedHead)) continue;
+
+          seenIds.add(id);
+          if (normalizedUrl) seenUrls.add(normalizedUrl);
+          if (normalizedHead) seenHeadlines.add(normalizedHead);
 
           // Detect if a top footballer is mentioned
           let footballer: string | undefined = undefined;
@@ -85,7 +128,7 @@ export async function fetchVerifiedFootballNews(limit: number = 40): Promise<Foo
           }
 
           const rawImg = a.images?.[0]?.url || a.images?.[0]?.href || undefined;
-          const rawLink = a.links?.web?.href || a.link || `https://www.espn.com/soccer/story/_/id/${id}`;
+          const finalUrl = rawLink || `https://www.espn.com/soccer/story/_/id/${id}`;
 
           const categorySlug = a.categories?.find((c: any) => c.type === 'league')?.slug || '';
           const gender = classifyFootballCategory({
@@ -99,8 +142,8 @@ export async function fetchVerifiedFootballNews(limit: number = 40): Promise<Foo
             description: desc,
             published: a.published || a.lastModified || new Date().toISOString(),
             imageUrl: rawImg,
-            url: rawLink,
-            byline: a.byline || 'ESPN Football Telemetry',
+            url: finalUrl,
+            byline: a.byline || 'ESPN Football',
             category: footballer ? 'Top Footballer' : (gender === 'WOMEN' ? "Women's Football" : (a.type || 'Breaking Football')),
             gender,
             footballer,

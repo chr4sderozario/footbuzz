@@ -25,6 +25,7 @@ import { PlayerAvatar } from '../common/PlayerAvatar';
 import { CompetitionBadge } from '../common/CompetitionBadge';
 import { CategoryFilterBar } from '../common/CategoryFilterBar';
 import { matchesCategoryFilter } from '../../utils/footballClassification';
+import type { GlobalGenderFilter } from '../../types/football';
 
 export const SearchPage: React.FC = () => {
   const { globalSearchQuery, setGlobalSearchQuery, preferredCategory, setPreferredCategory, navigateTo } = useApp();
@@ -45,8 +46,20 @@ export const SearchPage: React.FC = () => {
     };
   }, [globalSearchQuery]);
 
+  const categoryCounts: Partial<Record<GlobalGenderFilter, number>> = results.matches.reduce(
+    (acc, m) => {
+      acc.ALL = (acc.ALL || 0) + 1;
+      if (matchesCategoryFilter(m.gender, 'MEN', m.ageGroup)) acc.MEN = (acc.MEN || 0) + 1;
+      if (matchesCategoryFilter(m.gender, 'WOMEN', m.ageGroup)) acc.WOMEN = (acc.WOMEN || 0) + 1;
+      if (matchesCategoryFilter(m.gender, 'YOUTH', m.ageGroup)) acc.YOUTH = (acc.YOUTH || 0) + 1;
+      if (matchesCategoryFilter(m.gender, 'UNCLASSIFIED', m.ageGroup)) acc.UNCLASSIFIED = (acc.UNCLASSIFIED || 0) + 1;
+      return acc;
+    },
+    { ALL: 0, MEN: 0, WOMEN: 0, YOUTH: 0, UNCLASSIFIED: 0 } as Partial<Record<GlobalGenderFilter, number>>
+  );
+
   const filteredMatches = results.matches.filter((m) =>
-    matchesCategoryFilter(m.gender, preferredCategory)
+    matchesCategoryFilter(m.gender, preferredCategory, m.ageGroup)
   );
 
   const hasResults =
@@ -68,9 +81,9 @@ export const SearchPage: React.FC = () => {
   return (
     <div className="space-y-6 pb-16 animate-in fade-in duration-200 max-w-5xl mx-auto">
       {/* Search Input Card */}
-      <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-xs space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 text-[#009270] text-xs font-bold font-mono uppercase tracking-wider mb-1.5">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 text-[#00745A] text-xs font-bold uppercase tracking-wider mb-1.5">
             <Search className="w-3.5 h-3.5" />
             Smart Football Search Engine
           </div>
@@ -133,7 +146,7 @@ export const SearchPage: React.FC = () => {
 
         {/* Category Filter */}
         <div className="pt-2 border-t border-slate-100">
-          <CategoryFilterBar value={preferredCategory} onChange={setPreferredCategory} compact />
+          <CategoryFilterBar value={preferredCategory} onChange={setPreferredCategory} counts={categoryCounts} compact />
         </div>
       </div>
 
@@ -212,11 +225,19 @@ export const SearchPage: React.FC = () => {
                 {results.teams.map((t) => (
                   <div
                     key={`res-t-${t.id}`}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => navigateTo('team-detail', { teamId: t.id })}
-                    className="p-4 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 hover:border-[#009270] hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3 shadow-xs"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        navigateTo('team-detail', { teamId: t.id });
+                      }
+                    }}
+                    className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-[#009270] hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3 shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#009270]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <ClubCrest name={t.name} code={t.code} crestUrl={t.crestUrl} primaryColor={t.primaryColor} size="md" />
+                      <ClubCrest teamId={t.id} name={t.name} code={t.code} crestUrl={t.crestUrl} primaryColor={t.primaryColor} size="md" />
                       <div className="min-w-0">
                         <div className="font-bold text-sm text-slate-900 truncate">{t.name}</div>
                         <div className="text-xs text-slate-500 truncate">{t.country || 'Club'}</div>
@@ -241,8 +262,16 @@ export const SearchPage: React.FC = () => {
                 {results.players.map((p) => (
                   <div
                     key={`res-p-${p.id}`}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => navigateTo('player-detail', { playerId: p.id })}
-                    className="p-4 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 hover:border-[#009270] hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3 shadow-xs"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        navigateTo('player-detail', { playerId: p.id });
+                      }
+                    }}
+                    className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-[#009270] hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3 shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#009270]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <PlayerAvatar
@@ -278,8 +307,16 @@ export const SearchPage: React.FC = () => {
                 {results.competitions.map((c) => (
                   <div
                     key={`res-c-${c.id}`}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => navigateTo('competition-detail', { competitionId: c.id })}
-                    className="p-4 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 hover:border-[#009270] hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3 shadow-xs"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        navigateTo('competition-detail', { competitionId: c.id });
+                      }
+                    }}
+                    className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-[#009270] hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3 shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#009270]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <CompetitionBadge id={c.id} name={c.name} emblemUrl={c.emblem} size="md" />

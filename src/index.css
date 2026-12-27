@@ -2,41 +2,50 @@
 
 @layer base {
   :root {
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-display: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-mono: 'Inter', system-ui, -apple-system, sans-serif;
 
-    /* FootBuzz 2.0 Brand Colour System */
-    --fb-emerald: #008F72;
-    --fb-emerald-deep: #006B57;
-    --fb-navy: #081521;
-    --fb-live: #EF4444;
-    --fb-gold: #FFB800;
-    --fb-bg: #F3F5F7;
+    /* FootBuzz Brand Colour System */
+    --fb-emerald: #009270;
+    --fb-emerald-deep: #00745A;
+    --fb-dark-card: #0B1210;
+    --fb-live: #F5A524;
+    --fb-bg: #F6F8F7;
+  }
+
+  html {
+    font-size: 16px;
   }
 
   body {
     font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     background-color: var(--fb-bg);
-    color: #0f172a;
+    color: #0B1210;
     overflow-x: hidden;
   }
 
   .dark body {
-    background-color: var(--fb-navy);
-    color: #f1f5f9;
+    background-color: var(--fb-dark-card);
+    color: #F6F8F7;
   }
 
   h1, h2, h3, h4, h5, h6, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
   }
 
   .font-mono, .tabular-nums {
-    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--fb-emerald);
+    outline-offset: 2px;
   }
 }
 
@@ -58,43 +67,33 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.4);
+  background: rgba(100, 116, 139, 0.45);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.6);
+  background: rgba(100, 116, 139, 0.7);
 }
 
 /* Football Grass Pitch Texture */
 .pitch-pattern {
-  background-color: #006B57;
+  background-color: #00745A;
   background-image: repeating-linear-gradient(
     0deg,
-    rgba(255, 255, 255, 0.06) 0px,
-    rgba(255, 255, 255, 0.06) 40px,
+    rgba(255, 255, 255, 0.05) 0px,
+    rgba(255, 255, 255, 0.05) 40px,
     rgba(0, 0, 0, 0.05) 40px,
     rgba(0, 0, 0, 0.05) 80px
   );
 }
 
-/* Live pulse — reserved selectively for active match indicators & breaking news */
-@keyframes live-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(0.92); }
-}
-
-.animate-live {
-  animation: live-pulse 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-/* Lightweight score update flash */
+/* Lightweight score update flash (only allowed live motion) */
 @keyframes score-flash {
-  0% { background-color: rgba(0, 143, 114, 0.22); }
+  0% { background-color: rgba(245, 165, 36, 0.35); }
   100% { background-color: transparent; }
 }
 
 .animate-score-flash {
-  animation: score-flash 900ms ease-out;
+  animation: score-flash 850ms ease-out;
 }
 
 /* Subtle skeleton shimmer */
@@ -110,27 +109,154 @@
 }
 
 .dark .fb-skeleton {
-  background: linear-gradient(90deg, #132536 25%, #1d354c 50%, #132536 75%);
+  background: linear-gradient(90deg, #16221e 25%, #1f302b 50%, #16221e 75%);
   background-size: 200% 100%;
 }
 
-/* FootBuzz Brand Header Gradients */
+/* FootBuzz Brand Header */
 .bg-cricbuzz-header {
-  background: linear-gradient(180deg, #008F72 0%, #006B57 100%);
+  background-color: #009270;
 }
 
 .bg-cricbuzz-subnav {
-  background-color: #006B57;
+  background-color: #00745A;
 }
 
 * {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* FootBuzz 5-second cinematic splash intro (transform & opacity only) */
+@keyframes fb-intro-pitch {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  12% {
+    opacity: 0.42;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  48% {
+    opacity: 0.34;
+    transform: translate3d(0, 0, 0) scale(2.85);
+  }
+  62% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(3.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(3.05);
+  }
+}
+
+/* Lightweight motion-blur echo peaking during the 0.6s–2.4s quick zoom */
+@keyframes fb-intro-pitch-echo {
+  0%, 12% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  28% {
+    opacity: 0.22;
+    transform: translate3d(0, 0, 0) scale(1.75);
+  }
+  48% {
+    opacity: 0.08;
+    transform: translate3d(0, 0, 0) scale(2.92);
+  }
+  58%, 100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(3.1);
+  }
+}
+
+@keyframes fb-intro-emblem {
+  0%, 40% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.84);
+  }
+  56% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes fb-intro-sweep {
+  0%, 54% {
+    opacity: 0;
+    transform: translate3d(-150%, 0, 0) skewX(-20deg);
+  }
+  58% {
+    opacity: 0.65;
+  }
+  70% {
+    opacity: 0.45;
+    transform: translate3d(150%, 0, 0) skewX(-20deg);
+  }
+  74%, 100% {
+    opacity: 0;
+    transform: translate3d(150%, 0, 0) skewX(-20deg);
+  }
+}
+
+@keyframes fb-intro-wordmark {
+  0%, 46% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  62% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.fb-intro-pitch {
+  will-change: transform, opacity;
+  animation: fb-intro-pitch 5000ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.fb-intro-pitch-echo {
+  will-change: transform, opacity;
+  animation: fb-intro-pitch-echo 5000ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.fb-intro-emblem {
+  will-change: transform, opacity;
+  animation: fb-intro-emblem 5000ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.fb-intro-sweep {
+  will-change: transform, opacity;
+  animation: fb-intro-sweep 5000ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.fb-intro-wordmark {
+  will-change: transform, opacity;
+  animation: fb-intro-wordmark 5000ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-live,
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
   .animate-score-flash,
-  .fb-skeleton {
+  .fb-skeleton,
+  .fb-intro-pitch,
+  .fb-intro-pitch-echo,
+  .fb-intro-emblem,
+  .fb-intro-sweep,
+  .fb-intro-wordmark {
     animation: none !important;
   }
 }

@@ -28,7 +28,7 @@ export const H2HMatrixModal: React.FC<H2HMatrixModalProps> = ({ isOpen, onClose 
   const totalTrophiesB = teamB.trophies.reduce((acc, t) => acc + t.count, 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
       <div className="relative w-full max-w-2xl rounded-3xl bg-white border border-slate-200 shadow-2xl text-slate-900 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="bg-gradient-to-r from-slate-900 via-[#132257] to-[#009270] text-white p-6 relative shrink-0 space-y-2">
@@ -93,19 +93,19 @@ export const H2HMatrixModal: React.FC<H2HMatrixModalProps> = ({ isOpen, onClose 
         {/* Dual Showcase */}
         <div className="p-6 bg-gradient-to-b from-slate-50 to-white border-b border-slate-200 grid grid-cols-3 items-center text-center">
           <div className="flex flex-col items-center space-y-2">
-            <ClubCrest name={teamA.name} code={teamA.code} size="xl" />
+            <ClubCrest name={teamA.name} teamId={teamA.id} crestUrl={teamA.crestUrl} code={teamA.code} size="xl" />
             <div className="font-extrabold text-sm text-slate-900">{teamA.name}</div>
             <div className="text-xs text-slate-500 font-mono">Founded {teamA.founded}</div>
           </div>
 
           <div className="flex flex-col items-center">
-            <div className="w-10 h-10 rounded-full bg-slate-900 text-white font-mono font-black text-sm flex items-center justify-center shadow-md animate-pulse">
+            <div className="w-10 h-10 rounded-full bg-slate-900 text-white font-mono font-black text-sm flex items-center justify-center shadow-md">
               VS
             </div>
           </div>
 
           <div className="flex flex-col items-center space-y-2">
-            <ClubCrest name={teamB.name} code={teamB.code} size="xl" />
+            <ClubCrest name={teamB.name} teamId={teamB.id} crestUrl={teamB.crestUrl} code={teamB.code} size="xl" />
             <div className="font-extrabold text-sm text-slate-900">{teamB.name}</div>
             <div className="text-xs text-slate-500 font-mono">Founded {teamB.founded}</div>
           </div>

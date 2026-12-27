@@ -10,7 +10,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion, AnimatePresence } from 'motion/react';
-import confetti from 'canvas-confetti';
 import {
   ArrowDown,
   ArrowRight,
@@ -109,19 +108,6 @@ export const FounderPage: React.FC = () => {
       setGoalsScored((g) => g + 1);
       setLastShotMessage(`Top-class finish into the ${zoneLabel.toLowerCase()} corner.`);
       setGoalCelebrating(true);
-      if (!prefersReducedMotion) {
-        try {
-          confetti({
-            particleCount: 48,
-            spread: 58,
-            origin: { y: 0.6 },
-            colors: ['#008F72', '#34d399', '#FFB800', '#FBF9F5'],
-            disableForReducedMotion: true,
-          });
-        } catch {
-          // Graceful no-op
-        }
-      }
       if (celebrateTimerRef.current) window.clearTimeout(celebrateTimerRef.current);
       celebrateTimerRef.current = window.setTimeout(() => setGoalCelebrating(false), 2200);
     } else {

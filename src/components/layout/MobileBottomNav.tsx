@@ -29,7 +29,7 @@ export const MobileBottomNav: React.FC = () => {
   ];
 
   return (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-lg border-t border-slate-200/90 px-2 py-1 shadow-lg">
+    <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#0B1210] border-t border-slate-200 dark:border-slate-800 px-2 py-1 shadow-sm">
       <div className="grid grid-cols-5 items-center h-14 max-w-md mx-auto">
         {tabs.map((tab) => {
           const isActive =
@@ -55,8 +55,9 @@ export const MobileBottomNav: React.FC = () => {
                   navigateTo(tab.id);
                 }
               }}
-              className={`flex flex-col items-center justify-center min-h-[44px] min-w-[44px] transition-colors cursor-pointer ${
-                isActive ? 'text-[#009270]' : 'text-slate-500 hover:text-slate-800'
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex flex-col items-center justify-center min-h-[44px] min-w-[44px] rounded-lg transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#009270] focus-visible:ring-offset-1 ${
+                isActive ? 'text-[#009270]' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               {tab.id === 'account' && authReady && isLoggedIn ? (

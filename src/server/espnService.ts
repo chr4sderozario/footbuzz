@@ -8,24 +8,33 @@
 import { Match, MatchStatus } from '../types/football.js';
 import { isNationalTeam } from '../utils/flagUtils.js';
 import {
-  classifyFootballCategory,
   deduplicateMatches,
+  extractEspnLeagueIdFromUid,
+  lookupCompetitionMetadata,
   normalizeMatchStatus,
   resolveCompetitionCategory,
-  resolveCompetitionName,
+  validateMatchIntegrity,
 } from '../utils/footballClassification.js';
+
+export interface EspnLeagueMeta {
+  id?: string;
+  slug?: string;
+  name?: string;
+  emblem?: string;
+  gender?: string;
+}
+
+const loggedUnmappedLeagues = new Set<string>();
 
 export function isValidEspnMatch(m: any): boolean {
   if (!m) return false;
-  const idStr = String(m.id || m.providerMatchId || '');
-  const hasValidId = idStr.startsWith('espn-') || idStr.startsWith('match-hist-') || idStr.length >= 4;
   const hasHome = Boolean(m.homeTeam?.id && m.homeTeam?.name);
   const hasAway = Boolean(m.awayTeam?.id && m.awayTeam?.name);
   const hasKickoff = Boolean(m.date && m.time);
   const hasStatus = Boolean(m.status);
   const hasComp = Boolean(m.competitionName);
 
-  return hasValidId && hasHome && hasAway && hasKickoff && hasStatus && hasComp;
+  return hasHome && hasAway && hasKickoff && hasStatus && hasComp && validateMatchIntegrity(m);
 }
 
 export function normalizeSearchQuery(query: string): string {
@@ -56,7 +65,11 @@ export function extractScore(rawScore: any): number | null {
   return isNaN(parsed) ? null : parsed;
 }
 
-export function parseEspnEvent(ev: any, fallbackDateStr?: string): Match | null {
+export function parseEspnEvent(
+  ev: any,
+  fallbackDateStr?: string,
+  leagueMeta?: EspnLeagueMeta
+): Match | null {
   if (!ev || !ev.id) return null;
   const comp = ev.competitions?.[0] || ev;
   const competitors = comp.competitors || [];
@@ -88,16 +101,16 @@ export function parseEspnEvent(ev: any, fallbackDateStr?: string): Match | null 
     status = 'CANCELLED';
   }
 
-  // Raw Provider Final Scores
+  // Raw Provider Scores — NEVER fabricate 0 when missing
   const homeScoreRaw = extractScore(homeComp.score);
   const awayScoreRaw = extractScore(awayComp.score);
+  const homeScore = isLive || isFinished ? homeScoreRaw : null;
+  const awayScore = isLive || isFinished ? awayScoreRaw : null;
 
-  const homeScore = isLive || isFinished ? (homeScoreRaw !== null && !isNaN(homeScoreRaw) ? homeScoreRaw : 0) : null;
-  const awayScore = isLive || isFinished ? (awayScoreRaw !== null && !isNaN(awayScoreRaw) ? awayScoreRaw : 0) : null;
-
+  // Live Minute — NEVER fabricate 30 or 70 when clock is unavailable
   const clockDisplay = comp.status?.displayClock || '';
-  const parsedMinute = parseInt(clockDisplay, 10);
-  const minute = isLive ? (isNaN(parsedMinute) ? (comp.status?.period === 1 ? 30 : 70) : parsedMinute) : undefined;
+  const parsedMinute = parseInt(String(clockDisplay), 10);
+  const minute = isLive && !isNaN(parsedMinute) ? parsedMinute : undefined;
 
   const rawDateStr = ev.date || comp.date || fallbackDateStr || new Date().toISOString();
   const eventDateObj = new Date(rawDateStr);
@@ -110,19 +123,37 @@ export function parseEspnEvent(ev: any, fallbackDateStr?: string): Match | null 
     : '00:00';
   const kickoffTimestamp = hasValidDate ? eventDateObj.getTime() : undefined;
 
-  const leagueCode = String(ev.league?.slug || comp.league?.slug || ev.league?.id || 'soccer-league');
-  const leagueName = resolveCompetitionName(
-    ev.league?.name,
-    comp.league?.name,
-    ev.season?.displayName,
-    leagueCode
-  );
+  // Extract verified ESPN league ID from event uid (e.g. "s:600~l:700~e:401878737") or passed leagueMeta
+  const uidLeagueId = extractEspnLeagueIdFromUid(ev.uid || comp.uid);
+  const resolvedLeagueId = String(ev.league?.id || comp.league?.id || leagueMeta?.id || uidLeagueId || '').trim() || undefined;
+  const rawLeagueSlug = String(
+    ev.league?.slug ||
+      comp.league?.slug ||
+      (leagueMeta?.slug && leagueMeta.slug !== 'all' ? leagueMeta.slug : '') ||
+      ''
+  ).trim() || undefined;
+  const rawLeagueName = ev.league?.name || comp.league?.name || leagueMeta?.name || undefined;
+  const seasonSlug = ev.season?.slug || undefined;
+
+  // Extract verified broadcast channels ("Where to watch") — never fabricate
+  const broadcastNames = new Set<string>();
+  const rawBroadcasts = Array.isArray(comp.broadcasts) ? comp.broadcasts : [];
+  for (const b of rawBroadcasts) {
+    if (Array.isArray(b?.names)) {
+      for (const n of b.names) {
+        const clean = String(n || '').trim();
+        if (clean) broadcastNames.add(clean);
+      }
+    }
+  }
+  const whereToWatch = broadcastNames.size > 0 ? Array.from(broadcastNames) : undefined;
 
   // Parse goal events, cards, and substitutions
   const events: any[] = [];
   const rawDetails = comp.details || ev.details || ev.scoringPlays || comp.scoringPlays || ev.keyEvents || [];
   if (Array.isArray(rawDetails)) {
-    for (const d of rawDetails) {
+    for (let idx = 0; idx < rawDetails.length; idx++) {
+      const d = rawDetails[idx];
       const isGoal = d.type?.text === 'Goal' || d.type?.id === '70' || d.scoringPlay === true || d.type?.name?.includes('Goal');
       const isCard = d.type?.text?.includes('Card') || d.type?.name?.includes('Card');
       const isYellow = isCard && (d.type?.text?.includes('Yellow') || d.type?.id === '51');
@@ -145,7 +176,7 @@ export function parseEspnEvent(ev: any, fallbackDateStr?: string): Match | null 
       const eventMin = parseInt(String(rawClock).replace("'", ''), 10) || 0;
 
       events.push({
-        id: `ev-${d.id || eventMin || Math.random()}`,
+        id: `ev-${d.id || `${eventMin}-${idx}`}`,
         minute: eventMin,
         type,
         teamId: `team-${teamId}`,
@@ -235,7 +266,7 @@ export function parseEspnEvent(ev: any, fallbackDateStr?: string): Match | null 
       const starting = (roster.roster || []).filter((p: any) => p.starter === true);
       const bench = (roster.roster || []).filter((p: any) => p.starter === false);
       const coach = roster.coach?.[0]?.displayName || (isHome ? 'Manager' : 'Head Coach');
-      const formatPlayer = (p: any) => {
+      const formatPlayer = (p: any, idx: number) => {
         const jerseyNum = parseInt(String(p.jersey || p.athlete?.jersey || '0'), 10) || 1;
         const athleteName =
           p.athlete?.fullName ||
@@ -246,7 +277,7 @@ export function parseEspnEvent(ev: any, fallbackDateStr?: string): Match | null 
           p.name ||
           `${isHome ? homeTeamName : awayTeamName} #${jerseyNum}`;
         return {
-          playerId: `p-${p.athlete?.id || jerseyNum || Math.random()}`,
+          playerId: `p-${p.athlete?.id || `${isHome ? 'h' : 'a'}-${jerseyNum}-${idx}`}`,
           name: athleteName,
           shirtNumber: jerseyNum,
           position: p.position?.abbreviation || p.athlete?.position?.abbreviation || 'MF',
@@ -256,7 +287,7 @@ export function parseEspnEvent(ev: any, fallbackDateStr?: string): Match | null 
       };
 
       return {
-        formation: roster.formation || '4-3-3',
+        formation: roster.formation || '—',
         coach,
         startingXI: starting.map(formatPlayer),
         bench: bench.map(formatPlayer),
@@ -274,29 +305,61 @@ export function parseEspnEvent(ev: any, fallbackDateStr?: string): Match | null 
   const homeIsNational = isNationalTeam(homeTeamName, homeComp.team.location, homeComp.team.isNational);
   const awayIsNational = isNationalTeam(awayTeamName, awayComp.team.location, awayComp.team.isNational);
 
+  const compMeta = lookupCompetitionMetadata({
+    leagueId: resolvedLeagueId,
+    slug: rawLeagueSlug,
+    name: rawLeagueName,
+    seasonSlug,
+    homeTeamName,
+    awayTeamName,
+    explicitGender: ev.league?.gender || comp.league?.gender || leagueMeta?.gender,
+  });
+
+  // Development-only diagnostic logging for unmapped competition IDs
+  const isDev = typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production';
+  if (isDev && !compMeta.entry) {
+    const diagKey = `${resolvedLeagueId || 'no-id'}|${rawLeagueSlug || 'no-slug'}|${seasonSlug || 'no-season'}`;
+    if (!loggedUnmappedLeagues.has(diagKey)) {
+      loggedUnmappedLeagues.add(diagKey);
+      console.info('[FootBuzz Classification] Unmapped competition:', {
+        leagueId: resolvedLeagueId,
+        slug: rawLeagueSlug,
+        name: rawLeagueName,
+        seasonSlug,
+        resolvedName: compMeta.displayName,
+        gender: compMeta.gender,
+      });
+    }
+  }
+
+  const leagueCode = compMeta.slug;
+  const leagueName = compMeta.displayName;
   const competitionCategory = resolveCompetitionCategory(
     leagueName,
     leagueCode,
     homeIsNational,
     awayIsNational
   );
-  const gender = classifyFootballCategory({
-    competitionSlug: leagueCode,
-    competitionName: leagueName,
-    homeTeamName,
-    awayTeamName,
-    explicitGender: ev.league?.gender || comp.league?.gender,
-  });
   const statusNormalized = normalizeMatchStatus(status);
 
   return {
     id: fullId,
     providerMatchId,
+    leagueId: compMeta.leagueId || resolvedLeagueId,
+    competitionSlug: compMeta.slug,
     competitionId: `comp-${leagueCode}`,
     competitionName: leagueName,
+    competitionCountry: compMeta.country || undefined,
     competitionCategory,
-    competitionEmblem: ev.league?.logos?.[0]?.href || undefined,
-    gender,
+    competitionEmblem: ev.league?.logos?.[0]?.href || leagueMeta?.emblem || undefined,
+    gender: compMeta.gender,
+    ageGroup: compMeta.ageGroup,
+    competitionScope: compMeta.scope,
+    competitionFormat: compMeta.format,
+    priorityTier: compMeta.tier,
+    sortPriority: compMeta.priority,
+    whereToWatch,
+    sourceVerified: true,
     statusNormalized,
     kickoffTimestamp,
     season: String(ev.season?.year || new Date().getFullYear()),
@@ -364,10 +427,18 @@ export async function fetchEspnProviderMatches(dateStr: string, leagueSlug: stri
 
     if (res.ok) {
       const data = await res.json();
+      const firstLeague = Array.isArray(data.leagues) ? data.leagues[0] : undefined;
+      const leagueMeta: EspnLeagueMeta = {
+        id: firstLeague?.id ? String(firstLeague.id) : undefined,
+        slug: firstLeague?.slug || (slugPath !== 'all' ? slugPath : undefined),
+        name: firstLeague?.name || undefined,
+        emblem: firstLeague?.logos?.[0]?.href || undefined,
+        gender: firstLeague?.gender || undefined,
+      };
       if (Array.isArray(data.events)) {
         for (const ev of data.events) {
-          const match = parseEspnEvent(ev, dateStr);
-          if (match && !seenMatchIds.has(match.id)) {
+          const match = parseEspnEvent(ev, dateStr, leagueMeta);
+          if (match && !seenMatchIds.has(match.id) && isValidEspnMatch(match)) {
             seenMatchIds.add(match.id);
             matches.push(match);
           }

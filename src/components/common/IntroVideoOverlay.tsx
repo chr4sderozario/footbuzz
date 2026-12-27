@@ -1,218 +1,287 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * FootBuzz Cinematic Video Intro Overlay
- * Always plays the high-impact video intro sequence on website arrival:
- * Speedlines -> 3D Spinning Soccer Ball -> Pulsing Halo Ring -> Official 'fb FootBuzz' Logo Reveal with Confetti
+ * FootBuzz 5-Second Cinematic Splash Intro
+ * Silent, GPU-composited (transform + opacity only), session-scoped,
+ * skipped on shared match/news links, pauses when tab is hidden,
+ * and respects prefers-reduced-motion.
  */
 
-import React, { useState, useEffect } from 'react';
-import confetti from 'canvas-confetti';
-import { FastForward, Sparkles, ArrowRight, Play } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+
+const INTRO_SESSION_KEY = 'footbuzz_intro_seen_session';
+const TOTAL_DURATION_MS = 5000;
+const FADE_START_MS = 4100;
+const FADE_DURATION_MS = 700;
+const REDUCED_HOLD_MS = 800;
+const REDUCED_FADE_MS = 250;
+
+function hasSeenIntro(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return window.sessionStorage.getItem(INTRO_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markIntroSeen(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(INTRO_SESSION_KEY, '1');
+  } catch {
+    // Ignore storage errors (private browsing / blocked storage)
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
+export function isSharedDeepLink(): boolean {
+  if (typeof window === 'undefined') return false;
+  const path = (window.location.pathname || '').toLowerCase();
+  const params = new URLSearchParams(window.location.search || '');
+  return (
+    path.includes('/match') ||
+    path.includes('/news') ||
+    params.has('match') ||
+    params.has('matchId') ||
+    params.has('news')
+  );
+}
+
+const PitchLinesSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <svg
+    viewBox="0 0 1200 800"
+    fill="none"
+    preserveAspectRatio="xMidYMid slice"
+    className={`w-full h-full ${className}`}
+    focusable="false"
+  >
+    {/* Outer touchlines */}
+    <rect x="60" y="40" width="1080" height="720" stroke="#A7F3D0" strokeWidth="2.5" />
+    {/* Halfway line */}
+    <line x1="600" y1="40" x2="600" y2="760" stroke="#A7F3D0" strokeWidth="2.5" />
+    {/* Centre circle & spot */}
+    <circle cx="600" cy="400" r="108" stroke="#D1FAE5" strokeWidth="2.75" />
+    <circle cx="600" cy="400" r="5" fill="#D1FAE5" />
+    {/* Left penalty area & goal area */}
+    <rect x="60" y="190" width="175" height="420" stroke="#A7F3D0" strokeWidth="2.2" />
+    <rect x="60" y="295" width="64" height="210" stroke="#A7F3D0" strokeWidth="2.2" />
+    <path d="M 235 322 A 95 95 0 0 1 235 478" stroke="#A7F3D0" strokeWidth="2.2" />
+    {/* Right penalty area & goal area */}
+    <rect x="965" y="190" width="175" height="420" stroke="#A7F3D0" strokeWidth="2.2" />
+    <rect x="1076" y="295" width="64" height="210" stroke="#A7F3D0" strokeWidth="2.2" />
+    <path d="M 965 322 A 95 95 0 0 0 965 478" stroke="#A7F3D0" strokeWidth="2.2" />
+  </svg>
+);
 
 export const IntroVideoOverlay: React.FC<{
   forceShow?: boolean;
   onComplete?: () => void;
 }> = ({ forceShow = false, onComplete }) => {
-  const [isVisible, setIsVisible] = useState(true);
+  const [reducedMotion] = useState<boolean>(() => prefersReducedMotion());
+  const [isVisible, setIsVisible] = useState<boolean>(() => {
+    if (forceShow) return true;
+    if (isSharedDeepLink()) return false;
+    return !hasSeenIntro();
+  });
   const [isFadingOut, setIsFadingOut] = useState(false);
-  const [phase, setStage] = useState<'SPEEDLINES' | 'BALL_ZOOM' | 'RING_PULSE' | 'LOGO_REVEAL'>('SPEEDLINES');
+  const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.hidden : false
+  );
 
-  useEffect(() => {
-    // Phase 1 -> Ball Zoom at 0.8s
-    const t1 = setTimeout(() => {
-      setStage('BALL_ZOOM');
-    }, 800);
+  const completedRef = useRef(false);
+  const fadingRef = useRef(false);
+  const fadeTimerRef = useRef<number | null>(null);
+  const endTimerRef = useRef<number | null>(null);
+  const elapsedRef = useRef(0);
+  const startedAtRef = useRef<number | null>(null);
 
-    // Phase 2 -> Ring Pulse at 2.2s
-    const t2 = setTimeout(() => {
-      setStage('RING_PULSE');
-    }, 2200);
-
-    // Phase 3 -> Logo Reveal & Confetti at 3.8s
-    const t3 = setTimeout(() => {
-      setStage('LOGO_REVEAL');
-      try {
-        confetti({
-          particleCount: 90,
-          spread: 80,
-          origin: { y: 0.5 },
-          colors: ['#009270', '#22c55e', '#ffffff', '#fbbf24'],
-        });
-      } catch (e) {
-        // ignore fallback
-      }
-    }, 3800);
-
-    // Phase 4 -> Fade Out at 6.8s
-    const t4 = setTimeout(() => {
-      setIsFadingOut(true);
-    }, 6800);
-
-    // Phase 5 -> Close overlay at 7.3s
-    const t5 = setTimeout(() => {
-      finishIntro();
-    }, 7300);
-
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-      clearTimeout(t4);
-      clearTimeout(t5);
-    };
+  const clearScheduledTimers = useCallback(() => {
+    if (fadeTimerRef.current !== null) {
+      window.clearTimeout(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+    if (endTimerRef.current !== null) {
+      window.clearTimeout(endTimerRef.current);
+      endTimerRef.current = null;
+    }
   }, []);
 
-  const finishIntro = () => {
+  const unmountOverlay = useCallback(() => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    clearScheduledTimers();
+    markIntroSeen();
+    setIsVisible(false);
+    if (onComplete) onComplete();
+  }, [clearScheduledTimers, onComplete]);
+
+  const handleSkip = useCallback(() => {
+    if (fadingRef.current || completedRef.current) return;
+    fadingRef.current = true;
+    clearScheduledTimers();
+    markIntroSeen();
     setIsFadingOut(true);
-    setTimeout(() => {
-      setIsVisible(false);
-      if (onComplete) onComplete();
-    }, 400);
-  };
+    const fadeMs = reducedMotion ? REDUCED_FADE_MS : FADE_DURATION_MS;
+    endTimerRef.current = window.setTimeout(unmountOverlay, fadeMs);
+  }, [clearScheduledTimers, reducedMotion, unmountOverlay]);
+
+  useEffect(() => {
+    if (!isVisible || completedRef.current) return;
+
+    const fadeStartMs = reducedMotion ? REDUCED_HOLD_MS : FADE_START_MS;
+    const totalMs = reducedMotion ? REDUCED_HOLD_MS + REDUCED_FADE_MS : TOTAL_DURATION_MS;
+
+    const scheduleRemaining = () => {
+      clearScheduledTimers();
+      if (completedRef.current || fadingRef.current) {
+        if (fadingRef.current && !completedRef.current) {
+          const remainingTotal = Math.max(0, totalMs - elapsedRef.current);
+          endTimerRef.current = window.setTimeout(unmountOverlay, remainingTotal);
+        }
+        return;
+      }
+
+      const remainingFade = Math.max(0, fadeStartMs - elapsedRef.current);
+      const remainingTotal = Math.max(remainingFade, totalMs - elapsedRef.current);
+
+      startedAtRef.current = performance.now();
+
+      fadeTimerRef.current = window.setTimeout(() => {
+        fadingRef.current = true;
+        setIsFadingOut(true);
+      }, remainingFade);
+
+      endTimerRef.current = window.setTimeout(unmountOverlay, remainingTotal);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        setIsTabHidden(true);
+        if (startedAtRef.current !== null) {
+          elapsedRef.current += performance.now() - startedAtRef.current;
+          startedAtRef.current = null;
+        }
+        clearScheduledTimers();
+      } else {
+        setIsTabHidden(false);
+        scheduleRemaining();
+      }
+    };
+
+    if (!document.hidden) {
+      scheduleRemaining();
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (startedAtRef.current !== null) {
+        elapsedRef.current += performance.now() - startedAtRef.current;
+        startedAtRef.current = null;
+      }
+      clearScheduledTimers();
+    };
+  }, [isVisible, reducedMotion, clearScheduledTimers, unmountOverlay]);
 
   if (!isVisible) return null;
 
+  const playState = isTabHidden ? 'paused' : 'running';
+  const fadeTransitionMs = reducedMotion ? REDUCED_FADE_MS : FADE_DURATION_MS;
+
   return (
     <div
-      className={`fixed inset-0 z-[9999] flex items-center justify-center bg-[#052e1e] text-white select-none overflow-hidden font-sans transition-opacity duration-500 ease-out ${
-        isFadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
-      }`}
+      className="fixed inset-0 z-[9999] overflow-hidden select-none"
+      style={{
+        background: 'radial-gradient(circle at 50% 50%, #009270 0%, #05271E 100%)',
+        opacity: isFadingOut ? 0 : 1,
+        transition: `opacity ${fadeTransitionMs}ms ease-out`,
+        pointerEvents: isFadingOut ? 'none' : 'auto',
+      }}
     >
-      {/* 1. Tactical Pitch Grid Background with Speedlines */}
-      <div className="absolute inset-0 bg-[#074732] overflow-hidden pointer-events-none">
-        {/* Dark Vignette Overlay */}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_20%,#031c12_100%)] opacity-85 z-10" />
-
-        {/* Pulsing Concentric Rings */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[850px] h-[850px] rounded-full border border-emerald-400/20 opacity-30 animate-ping duration-1000" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[650px] rounded-full border border-emerald-300/30 opacity-40" />
-
-        {/* Speedlines Effect */}
-        <div className="absolute inset-0 flex items-center justify-center opacity-50">
-          {[...Array(24)].map((_, i) => (
+      {/* Decorative animation layers hidden from screen readers */}
+      <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center overflow-hidden">
+        {!reducedMotion && (
+          <>
+            {/* Faint overhead pitch lines zooming smoothly into centre */}
             <div
-              key={i}
-              className="absolute w-1.5 bg-gradient-to-t from-emerald-300 via-white to-transparent h-[160%]"
+              className="absolute inset-0 fb-intro-pitch"
+              style={{ animationPlayState: playState }}
+            >
+              <PitchLinesSvg />
+            </div>
+
+            {/* Subtle GPU-friendly motion-blur echo peaking during zoom (0.6s–2.4s) */}
+            <div
+              className="absolute inset-0 fb-intro-pitch-echo"
               style={{
-                transform: `rotate(${i * 15}deg)`,
-                opacity: phase === 'SPEEDLINES' ? 0.9 : 0.4,
-                transition: 'opacity 0.4s ease',
+                animationPlayState: playState,
+                filter: 'blur(4px)',
               }}
-            />
-          ))}
+            >
+              <PitchLinesSvg />
+            </div>
+          </>
+        )}
+
+        {/* Circular fb FootBuzz emblem & wordmark */}
+        <div className="relative flex flex-col items-center justify-center text-center px-6">
+          <div
+            className={reducedMotion ? 'relative w-28 h-28 sm:w-32 sm:h-32' : 'relative w-28 h-28 sm:w-32 sm:h-32 fb-intro-emblem'}
+            style={reducedMotion ? undefined : { animationPlayState: playState }}
+          >
+            <div className="relative w-full h-full rounded-full overflow-hidden bg-white border-4 border-white/25">
+              <img
+                src="/favicon.png"
+                alt=""
+                width={128}
+                height={128}
+                className="w-full h-full object-cover"
+              />
+              {/* Single soft light sweep across the emblem (2.4s–3.6s) */}
+              {!reducedMotion && (
+                <div
+                  className="absolute inset-0 pointer-events-none fb-intro-sweep"
+                  style={{
+                    animationPlayState: playState,
+                    background:
+                      'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.75) 50%, rgba(255,255,255,0) 100%)',
+                  }}
+                />
+              )}
+            </div>
+          </div>
+
+          <span
+            className={
+              reducedMotion
+                ? 'mt-5 text-3xl sm:text-4xl font-extrabold tracking-tight text-white'
+                : 'mt-5 text-3xl sm:text-4xl font-extrabold tracking-tight text-white fb-intro-wordmark'
+            }
+            style={reducedMotion ? undefined : { animationPlayState: playState }}
+          >
+            FootBuzz
+          </span>
         </div>
-
-        {/* Floating Geometry Elements */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute top-1/4 left-1/5 text-emerald-300/50 text-2xl animate-bounce">▲</div>
-          <div className="absolute top-2/3 right-1/4 text-emerald-200/40 text-3xl animate-pulse">◆</div>
-          <div className="absolute bottom-1/4 left-1/3 text-emerald-400/50 text-xl animate-spin">▲</div>
-        </div>
       </div>
 
-      {/* Top Header Controls: Skip / Enter App */}
-      <div className="absolute top-6 right-6 z-30 flex items-center gap-3">
-        <button
-          onClick={finishIntro}
-          className="px-5 py-2.5 rounded-full bg-black/60 hover:bg-black/80 text-white font-bold text-xs border border-white/30 backdrop-blur-md transition-all flex items-center gap-2 cursor-pointer shadow-xl active:scale-95"
-        >
-          <span>Enter App</span>
-          <FastForward className="w-4 h-4 text-emerald-400" />
-        </button>
-      </div>
-
-      {/* Main Video Animation Stage Container */}
-      <div className="relative z-20 flex flex-col items-center justify-center text-center p-6 max-w-md w-full">
-        {/* STAGE 1: Speedlines */}
-        {phase === 'SPEEDLINES' && (
-          <div className="animate-in fade-in zoom-in duration-300 flex flex-col items-center space-y-4">
-            <div className="w-24 h-24 rounded-full border-4 border-emerald-400/50 border-t-emerald-200 animate-spin flex items-center justify-center shadow-2xl">
-              <span className="text-4xl">⚽</span>
-            </div>
-            <div className="text-xs font-mono font-bold tracking-widest text-emerald-200 uppercase animate-pulse">
-              FootBuzz Live Match Engine
-            </div>
-          </div>
-        )}
-
-        {/* STAGE 2: 3D Spinning Soccer Ball Zooming In */}
-        {phase === 'BALL_ZOOM' && (
-          <div className="relative flex items-center justify-center animate-in slide-in-from-left-full duration-500 ease-out">
-            <div className="relative">
-              {/* White Energy Trail */}
-              <div className="absolute -left-36 top-1/2 -translate-y-1/2 w-36 h-14 bg-gradient-to-r from-transparent via-white to-emerald-300 rounded-full blur-xs animate-pulse" />
-              <div className="text-8xl sm:text-9xl drop-shadow-[0_0_40px_rgba(255,255,255,1)] animate-spin duration-500">
-                ⚽
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* STAGE 3: Ring Pulse */}
-        {phase === 'RING_PULSE' && (
-          <div className="relative flex items-center justify-center animate-in zoom-in duration-400">
-            <div className="w-52 h-52 sm:w-60 sm:h-60 rounded-full border-8 border-white bg-emerald-600/90 shadow-[0_0_60px_rgba(255,255,255,0.9)] flex items-center justify-center animate-pulse">
-              <div className="w-44 h-40 rounded-full border-4 border-emerald-100 border-dashed animate-spin flex items-center justify-center">
-                <span className="text-7xl sm:text-8xl">⚽</span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* STAGE 4: Official 'fb FootBuzz' Logo Reveal */}
-        {phase === 'LOGO_REVEAL' && (
-          <div className="flex flex-col items-center space-y-6 animate-in zoom-in-75 duration-500">
-            {/* Circular Official FootBuzz Logo Emblem from Video */}
-            <div className="relative group">
-              <div className="absolute inset-0 rounded-full bg-white/50 blur-2xl animate-pulse" />
-              <div className="w-56 h-56 sm:w-64 sm:h-64 rounded-full bg-white border-8 border-[#009270] shadow-2xl flex flex-col items-center justify-center p-4 relative overflow-hidden text-emerald-800">
-                {/* Soccer ball wireframe background */}
-                <div className="absolute inset-2 rounded-full border-2 border-[#009270]/30 flex items-center justify-center pointer-events-none">
-                  <div className="w-28 h-28 border border-[#009270]/20 rounded-full" />
-                </div>
-
-                {/* 'fb' typography */}
-                <div className="font-black text-6xl sm:text-7xl tracking-tighter text-[#009270] font-display italic drop-shadow-sm">
-                  fb
-                </div>
-
-                {/* 'FootBuzz' wordmark */}
-                <div className="font-extrabold text-xl sm:text-2xl tracking-tight text-[#009270] font-sans border-t-2 border-[#009270]/40 pt-1 mt-1">
-                  FootBuzz
-                </div>
-              </div>
-            </div>
-
-            {/* Subtitle */}
-            <div className="space-y-1">
-              <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight font-display">
-                Everything Football. One Place.
-              </h2>
-              <p className="text-xs text-emerald-200 font-medium">
-                Live Scores · Tactical Pitch Analytics · Football History
-              </p>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Bottom Progress Bar */}
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-64 h-1.5 bg-black/50 rounded-full overflow-hidden border border-white/30">
-        <div
-          className="h-full bg-gradient-to-r from-emerald-400 via-white to-amber-300 transition-all duration-300"
-          style={{
-            width:
-              phase === 'SPEEDLINES'
-                ? '25%'
-                : phase === 'BALL_ZOOM'
-                ? '50%'
-                : phase === 'RING_PULSE'
-                ? '75%'
-                : '100%',
-          }}
-        />
-      </div>
+      {/* Top-right Skip button — visible from frame 0, >=44x44px, accessible label */}
+      <button
+        type="button"
+        onClick={handleSkip}
+        aria-label="Skip intro"
+        className="absolute top-4 right-4 z-10 min-w-[44px] min-h-[44px] px-4 py-2 rounded-full bg-[#05271E]/65 hover:bg-[#05271E]/85 border border-white/30 text-white text-sm font-semibold cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#05271E]"
+      >
+        Skip
+      </button>
     </div>
   );
 };

@@ -24,14 +24,21 @@ import { footballApi } from '../../services/footballApi';
 
 interface MatchVideosSectionProps {
   match: Match;
+  initialVideos?: YouTubeVideoInfo[];
 }
 
-export const MatchVideosSection: React.FC<MatchVideosSectionProps> = ({ match }) => {
-  const [videos, setVideos] = useState<YouTubeVideoInfo[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+export const MatchVideosSection: React.FC<MatchVideosSectionProps> = ({ match, initialVideos }) => {
+  const [videos, setVideos] = useState<YouTubeVideoInfo[]>(initialVideos || []);
+  const [isLoading, setIsLoading] = useState(initialVideos === undefined);
   const [activeEmbedVideoId, setActiveEmbedVideoId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (initialVideos !== undefined) {
+      setVideos(initialVideos);
+      setIsLoading(false);
+      return;
+    }
+
     let isMounted = true;
     setIsLoading(true);
 
@@ -53,7 +60,7 @@ export const MatchVideosSection: React.FC<MatchVideosSectionProps> = ({ match })
     return () => {
       isMounted = false;
     };
-  }, [match.id, match.homeTeam.name, match.awayTeam.name, match.competitionName, match.date]);
+  }, [match.id, match.homeTeam.name, match.awayTeam.name, match.competitionName, match.date, initialVideos]);
 
   const getVideoTypeBadge = (type?: YouTubeVideoInfo['videoType']) => {
     switch (type) {
@@ -73,7 +80,7 @@ export const MatchVideosSection: React.FC<MatchVideosSectionProps> = ({ match })
   };
 
   return (
-    <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4">
+    <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
         <div className="flex items-center gap-2.5">
@@ -178,7 +185,7 @@ export const MatchVideosSection: React.FC<MatchVideosSectionProps> = ({ match })
 
                   {/* Video Type Badge */}
                   <div className="absolute top-2.5 left-2.5">
-                    <span className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold backdrop-blur-md shadow-xs ${badge.color}`}>
+                    <span className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold shadow-xs ${badge.color}`}>
                       {badge.label}
                     </span>
                   </div>

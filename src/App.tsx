@@ -12,8 +12,7 @@ import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { ToastContainer } from './components/common/ToastContainer';
 import { AuthModal } from './components/account/AuthModal';
 import { IntroModal } from './components/common/IntroModal';
-import { IntroVideoOverlay } from './components/common/IntroVideoOverlay';
-import { IntroLoadingScreen } from './components/common/IntroLoadingScreen';
+import { IntroVideoOverlay, isSharedDeepLink } from './components/common/IntroVideoOverlay';
 
 import { HomePage } from './components/home/HomePage';
 import { MatchesPage } from './components/matches/MatchesPage';
@@ -128,7 +127,15 @@ const AppShell: React.FC = () => {
   const [skipIntroOnArrival] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const clean = window.location.pathname.replace(/\/+$/, '') || '/';
+      let seenInSession = false;
+      try {
+        seenInSession = window.sessionStorage.getItem('footbuzz_intro_seen_session') === '1';
+      } catch {
+        seenInSession = false;
+      }
       return (
+        seenInSession ||
+        isSharedDeepLink() ||
         clean === '/founder' ||
         clean === '/acknowledgements' ||
         clean === '/contact' ||
@@ -151,7 +158,7 @@ const AppShell: React.FC = () => {
     currentTab === 'terms';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f1f3f6] text-slate-900 selection:bg-emerald-500/30 selection:text-emerald-900 transition-colors">
+    <div className="min-h-screen flex flex-col bg-[#F6F8F7] text-[#0B1210] selection:bg-emerald-500/30 selection:text-emerald-900 transition-colors">
       {!skipIntroOnArrival && <IntroVideoOverlay />}
       <Header />
       {!isEditorialView && <LiveScoreTicker />}

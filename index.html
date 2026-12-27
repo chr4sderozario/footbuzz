@@ -3,7 +3,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
       // Gracefully suppress Vite dev WebSocket / HMR messages per environment guidelines
       (function() {
@@ -69,7 +69,7 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..500&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Google Organization Structured Data -->
     <script type="application/ld+json">
@@ -79,7 +79,12 @@
       "@id": "https://footbuzz.in/#organization",
       "name": "FootBuzz",
       "url": "https://footbuzz.in",
-      "logo": "https://footbuzz.in/favicon.png",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://footbuzz.in/favicon.png",
+        "width": 192,
+        "height": 192
+      },
       "foundingDate": "2026",
       "founder": {
         "@type": "Person",
@@ -106,8 +111,25 @@
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6851665493997954"
      crossorigin="anonymous"></script>
   </head>
-  <body class="bg-[#f0f2f5] text-slate-900 antialiased selection:bg-emerald-500/20 selection:text-emerald-900">
-    <div id="root"></div>
+  <body class="bg-[#F6F8F7] text-slate-900 antialiased selection:bg-emerald-500/20 selection:text-emerald-900">
+    <!-- Static crawlable HTML replaced smoothly upon React hydration -->
+    <div id="root">
+      <main style="max-width:760px;margin:0 auto;padding:48px 20px;font-family:system-ui,-apple-system,sans-serif;line-height:1.7;color:#0f172a;">
+        <h1 style="font-size:36px;line-height:1.15;margin:0 0 12px;">FootBuzz — Everything Football. One Place.</h1>
+        <p>FootBuzz is an independent football information platform featuring live scores, fixture schedules, competition hubs, men's and women's football classification, match centres, football news, search, and tactical analytics.</p>
+        <section>
+          <h2>Founded &amp; Developed by John Christiano Rozario</h2>
+          <p>FootBuzz.in was founded and developed in 2026 by <a href="/founder">John Christiano Rozario</a>, an independent student developer and AI power user based in India, combining technology, product design, football, and entrepreneurship.</p>
+          <p><a href="/founder">Read the Founder Story (John Christiano Rozario)</a> &middot; <a href="/acknowledgements">Technology &amp; Acknowledgements</a></p>
+        </section>
+        <nav aria-label="Site links">
+          <p><a href="/">Home</a> &middot; <a href="/founder">About the Founder</a> &middot; <a href="/acknowledgements">Acknowledgements</a> &middot; <a href="/contact">Contact</a> &middot; <a href="/privacy">Privacy Policy</a> &middot; <a href="/terms">Terms of Service</a></p>
+        </nav>
+        <footer>
+          <p>&copy; 2026 FootBuzz. All rights reserved.</p>
+        </footer>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

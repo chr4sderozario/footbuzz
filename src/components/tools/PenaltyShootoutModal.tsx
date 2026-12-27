@@ -7,7 +7,6 @@
 
 import React, { useState } from 'react';
 import { X, RotateCcw, Trophy, Award, Sparkles, Target, Zap } from 'lucide-react';
-import confetti from 'canvas-confetti';
 import { useApp } from '../../context/AppContext';
 
 interface PenaltyShootoutModalProps {
@@ -65,7 +64,6 @@ export const PenaltyShootoutModal: React.FC<PenaltyShootoutModalProps> = ({ isOp
     if (round >= 5) {
       setIsGameOver(true);
       if (userScore + (result === 'GOAL' ? 1 : 0) > cpuScore + (cpuScored ? 1 : 0)) {
-        confetti({ particleCount: 75, spread: 70, origin: { y: 0.6 } });
         addToast('Shootout Champions!', 'You won the penalty shootout!', 'SUCCESS');
       }
     } else {
@@ -84,7 +82,7 @@ export const PenaltyShootoutModal: React.FC<PenaltyShootoutModalProps> = ({ isOp
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
       <div className="relative w-full max-w-xl rounded-3xl bg-white border border-slate-200 shadow-2xl text-slate-900 overflow-hidden flex flex-col">
         {/* Header */}
         <div className="bg-gradient-to-r from-slate-900 via-[#004e38] to-[#009270] text-white p-6 relative shrink-0 space-y-2">
@@ -180,7 +178,7 @@ export const PenaltyShootoutModal: React.FC<PenaltyShootoutModalProps> = ({ isOp
                     key={zone}
                     disabled={isGameOver}
                     onClick={() => handleShoot(zone)}
-                    className="rounded-xl border border-white/40 hover:border-amber-400 hover:bg-amber-400/20 active:scale-95 transition-all flex items-center justify-center text-xs font-mono font-black text-white hover:text-amber-300 backdrop-blur-2xs"
+                    className="rounded-xl border border-white/40 hover:border-amber-400 hover:bg-amber-400/20 active:scale-95 transition-colors flex items-center justify-center text-xs font-mono font-black text-white hover:text-amber-300 bg-black/20"
                   >
                     <span>{zone}</span>
                   </button>

@@ -21,14 +21,15 @@ import {
   AlertCircle,
   RefreshCw,
 } from 'lucide-react';
-import { Match, MatchStatus } from '../../types/football';
+import { Match } from '../../types/football';
 import { footballApi } from '../../services/footballApi';
 import { MatchCard } from './MatchCard';
-import { ClubCrest, CompetitionBadge } from '../common/ClubCrest';
+import { ClubCrest } from '../common/ClubCrest';
 import { TicketModal } from '../common/TicketModal';
 import { useApp } from '../../context/AppContext';
 import { CategoryFilterBar } from '../common/CategoryFilterBar';
-import { formatKickoffTime, getCategoryShortLabel, matchesCategoryFilter } from '../../utils/footballClassification';
+import { formatKickoffTime, matchesCategoryFilter } from '../../utils/footballClassification';
+import type { GlobalGenderFilter } from '../../types/football';
 
 export const MatchesPage: React.FC = () => {
   const { navigateTo, isMatchFollowed, preferredCategory, setPreferredCategory, preferredTimezone } = useApp();
@@ -107,10 +108,23 @@ export const MatchesPage: React.FC = () => {
     }
   };
 
+  // Real category counts across the loaded date/horizon dataset
+  const categoryCounts: Partial<Record<GlobalGenderFilter, number>> = matches.reduce(
+    (acc, m) => {
+      acc.ALL = (acc.ALL || 0) + 1;
+      if (matchesCategoryFilter(m.gender, 'MEN', m.ageGroup)) acc.MEN = (acc.MEN || 0) + 1;
+      if (matchesCategoryFilter(m.gender, 'WOMEN', m.ageGroup)) acc.WOMEN = (acc.WOMEN || 0) + 1;
+      if (matchesCategoryFilter(m.gender, 'YOUTH', m.ageGroup)) acc.YOUTH = (acc.YOUTH || 0) + 1;
+      if (matchesCategoryFilter(m.gender, 'UNCLASSIFIED', m.ageGroup)) acc.UNCLASSIFIED = (acc.UNCLASSIFIED || 0) + 1;
+      return acc;
+    },
+    { ALL: 0, MEN: 0, WOMEN: 0, YOUTH: 0, UNCLASSIFIED: 0 } as Partial<Record<GlobalGenderFilter, number>>
+  );
+
   // Filter matches based on football category, search query, competition, status
   const filteredMatches = matches.filter((match) => {
-    // Global category filter (All / Men's / Women's / Youth / Unclassified)
-    if (!matchesCategoryFilter(match.gender, preferredCategory)) return false;
+    // Global category filter (All / Men's / Women's / Youth / Other)
+    if (!matchesCategoryFilter(match.gender, preferredCategory, match.ageGroup)) return false;
 
     // Competition filter
     if (selectedCompId !== 'all' && match.competitionId !== selectedCompId) return false;
@@ -137,12 +151,21 @@ export const MatchesPage: React.FC = () => {
   const finishedMatches = filteredMatches.filter((m) => m.status === 'FINISHED');
   const postponedMatches = filteredMatches.filter((m) => m.status === 'POSTPONED' || m.status === 'CANCELLED');
 
-  // Extract distinct competitions from fetched matches
+  // Extract distinct competitions ordered by priority
   const dynamicCompetitions = Array.from(
     new Map(
-      matches.map((m) => [m.competitionId, { id: m.competitionId, name: m.competitionName, category: m.competitionCategory, emblem: m.competitionEmblem }])
+      matches.map((m) => [
+        m.competitionId,
+        {
+          id: m.competitionId,
+          name: m.competitionName,
+          category: m.competitionCategory,
+          emblem: m.competitionEmblem,
+          sortPriority: m.sortPriority ?? 999,
+        },
+      ])
     ).values()
-  );
+  ).sort((a, b) => a.sortPriority - b.sortPriority || a.name.localeCompare(b.name));
 
   // Table row renderer
   const renderTableRow = (match: Match) => {
@@ -161,16 +184,15 @@ export const MatchesPage: React.FC = () => {
         className="border-b border-slate-100 hover:bg-slate-50/80 transition-colors cursor-pointer group text-xs text-slate-800"
       >
         {/* Time / Minute */}
-        <td className="py-3 px-3 sm:px-4 font-mono whitespace-nowrap">
+        <td className="py-3 px-3 sm:px-4 whitespace-nowrap tabular-nums">
           {isLive ? (
-            <span className="inline-flex items-center gap-1 font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-live" />
-              {match.minute ? `${match.minute}'` : 'LIVE'}
+            <span className="inline-flex items-center gap-1 font-bold text-[#0B1210] bg-[#F5A524] px-2 py-0.5 rounded">
+              {match.status === 'HT' ? 'HT' : match.minute ? `${match.minute}'` : 'LIVE'}
             </span>
           ) : isFinished ? (
-            <span className="font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">FT</span>
+            <span className="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">FT</span>
           ) : isPostponed ? (
-            <span className="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">P-P</span>
+            <span className="font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">P-P</span>
           ) : (
             <span className="font-semibold text-slate-700">
               {formatKickoffTime(match, preferredTimezone)}
@@ -181,19 +203,19 @@ export const MatchesPage: React.FC = () => {
         {/* Status */}
         <td className="py-3 px-2 sm:px-3 whitespace-nowrap">
           {isLive ? (
-            <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white font-black text-[10px] tracking-wider uppercase">
+            <span className="px-2 py-0.5 rounded bg-[#F5A524] text-[#0B1210] font-black text-[10px] tracking-wider uppercase">
               LIVE
             </span>
           ) : isFinished ? (
-            <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold text-[10px]">
+            <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-800 font-bold text-[10px]">
               Finished
             </span>
           ) : isPostponed ? (
-            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">
+            <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-[10px]">
               Postponed
             </span>
           ) : (
-            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-[#009270] font-bold text-[10px]">
+            <span className="px-2 py-0.5 rounded bg-emerald-100 text-[#00745A] font-bold text-[10px]">
               Scheduled
             </span>
           )}
@@ -202,29 +224,29 @@ export const MatchesPage: React.FC = () => {
         {/* Home Team */}
         <td className="py-3 px-3 sm:px-4 text-right">
           <div className="flex items-center justify-end gap-2 font-bold text-slate-900 group-hover:text-[#009270] transition-colors">
-            <span className="truncate">{match.homeTeam.shortName}</span>
-            <ClubCrest name={match.homeTeam.name} code={match.homeTeam.code} crestUrl={match.homeTeam.crestUrl} size="xs" />
+            <span className="truncate">{match.homeTeam.shortName || match.homeTeam.name}</span>
+            <ClubCrest teamId={match.homeTeam.id} name={match.homeTeam.name} code={match.homeTeam.code} crestUrl={match.homeTeam.crestUrl} size="xs" />
           </div>
         </td>
 
-        {/* Score / Divider (Displays '—' for scheduled matches!) */}
+        {/* Score / Divider (Displays '—' for missing or scheduled scores) */}
         <td className="py-3 px-2 text-center whitespace-nowrap">
           {match.score.home !== null && match.score.away !== null ? (
-            <div className="inline-flex items-center gap-1 font-mono font-black text-sm px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-900 border border-slate-200">
+            <div className="inline-flex items-center gap-1 tabular-nums font-black text-sm px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-900 border border-slate-200">
               <span>{match.score.home}</span>
               <span className="text-slate-400">–</span>
               <span>{match.score.away}</span>
             </div>
           ) : (
-            <span className="text-slate-400 font-mono font-semibold text-xs">—</span>
+            <span className="text-slate-400 tabular-nums font-semibold text-xs">—</span>
           )}
         </td>
 
         {/* Away Team */}
         <td className="py-3 px-3 sm:px-4 text-left">
           <div className="flex items-center justify-start gap-2 font-bold text-slate-900 group-hover:text-[#009270] transition-colors">
-            <ClubCrest name={match.awayTeam.name} code={match.awayTeam.code} crestUrl={match.awayTeam.crestUrl} size="xs" />
-            <span className="truncate">{match.awayTeam.shortName}</span>
+            <ClubCrest teamId={match.awayTeam.id} name={match.awayTeam.name} code={match.awayTeam.code} crestUrl={match.awayTeam.crestUrl} size="xs" />
+            <span className="truncate">{match.awayTeam.shortName || match.awayTeam.name}</span>
           </div>
         </td>
 
@@ -269,10 +291,10 @@ export const MatchesPage: React.FC = () => {
   return (
     <div className="space-y-6 pb-16 animate-in fade-in duration-200">
       {/* 1. HEADER & DATE BANNER */}
-      <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 text-[#009270] text-xs font-bold font-mono uppercase tracking-wider mb-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 text-[#00745A] text-xs font-bold uppercase tracking-wider mb-1.5">
               <Calendar className="w-3.5 h-3.5" />
               Official Football Fixtures & Results Hub
             </div>
@@ -347,7 +369,7 @@ export const MatchesPage: React.FC = () => {
 
         {/* Football Category Filter */}
         <div className="pt-3 border-t border-slate-100">
-          <CategoryFilterBar value={preferredCategory} onChange={setPreferredCategory} />
+          <CategoryFilterBar value={preferredCategory} onChange={setPreferredCategory} counts={categoryCounts} />
         </div>
 
         {/* 2. DATE NAVIGATION BAR */}
@@ -497,12 +519,12 @@ export const MatchesPage: React.FC = () => {
 
       {/* 4. MATCH LIST OR EMPTY STATE */}
       {isLoading ? (
-        <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 p-12 text-center shadow-xs space-y-3">
+        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-xs space-y-3">
           <RefreshCw className="w-8 h-8 text-[#009270] animate-spin mx-auto" />
           <div className="text-sm font-bold text-slate-800">Retrieving official matches from data provider...</div>
         </div>
       ) : filteredMatches.length === 0 ? (
-        <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 p-12 text-center shadow-xs space-y-4">
+        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-xs space-y-4">
           <Calendar className="w-12 h-12 text-slate-300 mx-auto" />
           <div className="space-y-1">
             <h2 className="text-base font-bold text-slate-900">No matches found for this date</h2>
@@ -548,17 +570,18 @@ export const MatchesPage: React.FC = () => {
                 </div>
 
                 {viewMode === 'TABLE' ? (
-                  <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                  <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead>
-                          <tr className="border-b border-slate-100 bg-slate-50/50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                          <tr className="border-b border-slate-100 bg-slate-50 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                             <th className="py-2.5 px-3 sm:px-4">Time</th>
                             <th className="py-2.5 px-2 sm:px-3">Status</th>
                             <th className="py-2.5 px-3 sm:px-4 text-right">Home</th>
                             <th className="py-2.5 px-2 text-center">Score</th>
                             <th className="py-2.5 px-3 sm:px-4 text-left">Away</th>
-                            <th className="py-2.5 px-3 hidden md:table-cell">Venue</th>
+                            <th className="py-2.5 px-3 hidden md:table-cell">Competition</th>
+                            <th className="py-2.5 px-3 hidden lg:table-cell">Venue</th>
                             <th className="py-2.5 px-3 sm:px-4 text-right">Action</th>
                           </tr>
                         </thead>
@@ -580,7 +603,7 @@ export const MatchesPage: React.FC = () => {
       ) : (
         // TABLE OR CARDS (UNGROUPED)
         viewMode === 'TABLE' ? (
-          <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>

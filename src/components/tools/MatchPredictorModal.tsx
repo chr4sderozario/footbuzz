@@ -8,7 +8,6 @@
 import React, { useState, useEffect } from 'react';
 import { Target, Trophy, Flame, X, Check, Award, Sparkles } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import confetti from 'canvas-confetti';
 
 interface MatchPredictorModalProps {
   isOpen: boolean;
@@ -54,12 +53,11 @@ export const MatchPredictorModal: React.FC<MatchPredictorModalProps> = ({ isOpen
       localStorage.setItem('footbuzz_fan_points', newPoints.toString());
     } catch {}
 
-    confetti({ particleCount: 40, spread: 50, origin: { y: 0.7 } });
     addToast('Prediction Locked In!', '+25 Points added to your Fan Predictor rank!', 'SUCCESS');
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
       <div className="relative w-full max-w-xl rounded-3xl bg-white border border-slate-200 shadow-2xl text-slate-900 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="bg-gradient-to-r from-slate-900 via-[#1c2c5b] to-[#009270] text-white p-6 relative shrink-0 space-y-2">

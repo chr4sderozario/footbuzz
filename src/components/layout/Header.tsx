@@ -50,23 +50,6 @@ export const Header: React.FC = () => {
   const moreRef = useRef<HTMLDivElement | null>(null);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
-  // Preserved 10-second alternating logo animations
-  const [logoAnimIdx, setLogoAnimIdx] = useState(0);
-  const [isLogoActive, setIsLogoActive] = useState(false);
-
-  useEffect(() => {
-    let resetTimer: ReturnType<typeof setTimeout> | null = null;
-    const interval = setInterval(() => {
-      setLogoAnimIdx((prev) => (prev + 1) % 5);
-      setIsLogoActive(true);
-      resetTimer = setTimeout(() => setIsLogoActive(false), 2400);
-    }, 10000);
-    return () => {
-      clearInterval(interval);
-      if (resetTimer) clearTimeout(resetTimer);
-    };
-  }, []);
-
   const avatarSrc = firebaseUser?.photoURL || user?.avatarUrl || '';
   const displayName = user?.name || firebaseUser?.displayName || firebaseUser?.email?.split('@')[0] || 'Football Fan';
   const displayEmail = user?.email || firebaseUser?.email || '';
@@ -146,14 +129,14 @@ export const Header: React.FC = () => {
     (id === 'competitions' && currentTab === 'competition-detail');
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#008F72] text-white shadow-md border-b border-[#006B57]">
+    <header className="sticky top-0 z-40 w-full bg-[#009270] text-white shadow-sm border-b border-[#00745A]">
       <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-8 h-14 flex items-center justify-between gap-2 sm:gap-4">
         {/* Left: Mobile Menu + Brand Wordmark */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="md:hidden p-1.5 rounded-lg hover:bg-black/15 transition-colors cursor-pointer"
+            className="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-black/15 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
             aria-label="Toggle navigation menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -164,44 +147,25 @@ export const Header: React.FC = () => {
             onClick={() => navigateTo('home')}
             onDoubleClick={() => {
               if (typeof window !== 'undefined') {
-                localStorage.removeItem('footbuzz_video_intro_seen');
+                try {
+                  localStorage.removeItem('footbuzz_intro_seen');
+                  sessionStorage.removeItem('footbuzz_intro_seen_session');
+                } catch {}
                 window.location.reload();
               }
             }}
-            className={`flex items-center gap-1.5 rounded-xl px-1.5 py-1 transition-all duration-500 cursor-pointer ${
-              isLogoActive && logoAnimIdx === 0
-                ? 'scale-105 ring-2 ring-emerald-200/80 bg-[#006B57]'
-                : isLogoActive && logoAnimIdx === 1
-                ? 'scale-105 -translate-y-0.5 ring-2 ring-[#FFB800] bg-black/15'
-                : isLogoActive && logoAnimIdx === 2
-                ? 'scale-105 ring-1 ring-white/50 bg-[#006B57]'
-                : isLogoActive && logoAnimIdx === 3
-                ? '-translate-y-0.5 ring-2 ring-emerald-200'
-                : isLogoActive && logoAnimIdx === 4
-                ? 'scale-105 ring-2 ring-[#FFB800]/80 bg-black/15'
-                : 'hover:bg-white/10'
-            }`}
+            className="flex items-center gap-2 rounded-lg px-1.5 py-1 min-h-[44px] hover:bg-black/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
             title="FootBuzz — Home"
           >
-            <span
-              className={`inline-block text-base transition-transform duration-500 ${
-                isLogoActive && logoAnimIdx === 0
-                  ? 'rotate-360 scale-110'
-                  : isLogoActive && logoAnimIdx === 3
-                  ? 'animate-bounce'
-                  : ''
-              }`}
-            >
-              {isLogoActive && logoAnimIdx === 4 ? '🏆' : isLogoActive && logoAnimIdx === 1 ? '⚡' : '⚽'}
-            </span>
-            <span
-              className={`text-xl font-black tracking-tight font-display ${
-                isLogoActive && logoAnimIdx === 2
-                  ? 'bg-gradient-to-r from-white via-[#FFB800] to-emerald-100 bg-clip-text text-transparent'
-                  : 'text-white'
-              }`}
-            >
-              foot<span className="text-emerald-100 font-extrabold">buzz</span>
+            <img
+              src="/favicon.png"
+              alt="FootBuzz emblem"
+              className="w-8 h-8 rounded-full object-cover border border-white/40 bg-white shrink-0"
+              width={32}
+              height={32}
+            />
+            <span className="text-xl font-extrabold tracking-tight text-white">
+              FootBuzz
             </span>
           </button>
         </div>
@@ -215,10 +179,10 @@ export const Header: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => navigateTo(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                className={`px-3 py-2 min-h-[40px] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                   active
-                    ? 'bg-[#006B57] text-white shadow-inner'
-                    : 'text-white/90 hover:text-white hover:bg-white/10'
+                    ? 'bg-[#00745A] text-white'
+                    : 'text-white/95 hover:text-white hover:bg-black/10'
                 }`}
               >
                 {item.label}
@@ -287,7 +251,7 @@ export const Header: React.FC = () => {
           <button
             type="button"
             onClick={() => navigateTo('search')}
-            className="lg:hidden p-2 rounded-lg bg-[#006B57]/70 hover:bg-[#006B57] text-white transition-colors cursor-pointer"
+            className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#00745A] hover:bg-black/20 text-white transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
             aria-label="Search football"
           >
             <Search className="w-4 h-4" />

@@ -17,11 +17,11 @@ interface CategoryFilterBarProps {
 }
 
 const OPTIONS: Array<{ id: GlobalGenderFilter; label: string; shortLabel: string }> = [
-  { id: 'ALL', label: 'All Football', shortLabel: 'All' },
-  { id: 'MEN', label: "Men's Football", shortLabel: "Men's" },
-  { id: 'WOMEN', label: "Women's Football", shortLabel: "Women's" },
-  { id: 'YOUTH', label: 'Youth Football', shortLabel: 'Youth' },
-  { id: 'UNCLASSIFIED', label: 'Unclassified', shortLabel: 'Unclassified' },
+  { id: 'ALL', label: 'All Matches', shortLabel: 'All' },
+  { id: 'MEN', label: "Men's", shortLabel: "Men's" },
+  { id: 'WOMEN', label: "Women's", shortLabel: "Women's" },
+  { id: 'YOUTH', label: 'Youth', shortLabel: 'Youth' },
+  { id: 'UNCLASSIFIED', label: 'Other', shortLabel: 'Other' },
 ];
 
 export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
@@ -31,13 +31,23 @@ export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
   compact = false,
   className = '',
 }) => {
+  const visibleOptions = OPTIONS.filter((opt) => {
+    if (opt.id === 'ALL') return true;
+    if (!counts) return opt.id !== 'UNCLASSIFIED';
+    const count = counts[opt.id];
+    if (typeof count === 'number') {
+      return count > 0 || value === opt.id;
+    }
+    return opt.id !== 'UNCLASSIFIED';
+  });
+
   return (
     <div
       role="tablist"
       aria-label="Filter by football category"
-      className={`flex items-center gap-1.5 overflow-x-auto no-scrollbar ${className}`}
+      className={`flex items-center gap-1.5 overflow-x-auto pb-1 ${className}`}
     >
-      {OPTIONS.map((opt) => {
+      {visibleOptions.map((opt) => {
         const isActive = value === opt.id;
         const count = counts?.[opt.id];
         return (
@@ -47,22 +57,24 @@ export const CategoryFilterBar: React.FC<CategoryFilterBarProps> = ({
             type="button"
             aria-selected={isActive}
             onClick={() => onChange(opt.id)}
-            className={`shrink-0 inline-flex items-center gap-1.5 rounded-lg font-bold transition-all cursor-pointer border ${
-              compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+            className={`shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg font-bold transition-colors cursor-pointer border focus:outline-none focus-visible:ring-2 focus-visible:ring-[#009270] focus-visible:ring-offset-1 ${
+              compact
+                ? 'px-3 py-1.5 min-h-[36px] text-xs'
+                : 'px-3.5 py-2 min-h-[44px] text-xs sm:text-sm'
             } ${
               isActive
-                ? 'bg-[#008F72] border-[#006B57] text-white shadow-xs'
-                : 'bg-white dark:bg-[#0e2030] border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:border-[#008F72]/60 hover:text-[#006B57] dark:hover:text-[#00d4a8]'
+                ? 'bg-[#009270] border-[#009270] text-white'
+                : 'bg-white dark:bg-[#0B1210] border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:border-[#009270] hover:text-[#009270]'
             }`}
           >
             <span className="hidden sm:inline">{compact ? opt.shortLabel : opt.label}</span>
             <span className="sm:hidden">{opt.shortLabel}</span>
             {typeof count === 'number' && (
               <span
-                className={`text-[10px] font-mono tabular-nums px-1.5 py-0.2 rounded ${
+                className={`text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded ${
                   isActive
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                    ? 'bg-black/20 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                 }`}
               >
                 {count}

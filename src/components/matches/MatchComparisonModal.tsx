@@ -62,7 +62,7 @@ export const MatchComparisonModal: React.FC<MatchComparisonModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 overflow-y-auto">
       <div className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-slate-950 border border-slate-800 p-6 shadow-2xl text-slate-100">
         {/* Modal Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-800">
@@ -118,17 +118,17 @@ export const MatchComparisonModal: React.FC<MatchComparisonModalProps> = ({
             <div className="text-[11px] font-semibold text-emerald-400 mb-1">{matchA.competitionName} · {matchA.season}</div>
             <div className="flex items-center justify-between gap-3 py-2">
               <div className="flex items-center gap-2">
-                <ClubCrest name={matchA.homeTeam.name} code={matchA.homeTeam.code} primaryColor={matchA.homeTeam.crestColor} size="sm" />
+                <ClubCrest name={matchA.homeTeam.name} teamId={matchA.homeTeam.id} crestUrl={matchA.homeTeam.crestUrl} code={matchA.homeTeam.code} primaryColor={matchA.homeTeam.crestColor} size="sm" />
                 <span className="text-xs font-bold text-white truncate">{matchA.homeTeam.name}</span>
               </div>
-              <span className="font-mono text-xl font-black text-white">{matchA.score.home}</span>
+              <span className="font-mono text-xl font-black text-white tabular-nums">{matchA.score.home ?? '—'}</span>
             </div>
             <div className="flex items-center justify-between gap-3 py-2">
               <div className="flex items-center gap-2">
-                <ClubCrest name={matchA.awayTeam.name} code={matchA.awayTeam.code} primaryColor={matchA.awayTeam.crestColor} size="sm" />
+                <ClubCrest name={matchA.awayTeam.name} teamId={matchA.awayTeam.id} crestUrl={matchA.awayTeam.crestUrl} code={matchA.awayTeam.code} primaryColor={matchA.awayTeam.crestColor} size="sm" />
                 <span className="text-xs font-bold text-white truncate">{matchA.awayTeam.name}</span>
               </div>
-              <span className="font-mono text-xl font-black text-white">{matchA.score.away}</span>
+              <span className="font-mono text-xl font-black text-white tabular-nums">{matchA.score.away ?? '—'}</span>
             </div>
             {/* Goalscorers for Match A */}
             {matchA.events && matchA.events.filter((e) => e.type === 'GOAL' || e.type === 'PENALTY_GOAL').length > 0 && (
@@ -156,17 +156,17 @@ export const MatchComparisonModal: React.FC<MatchComparisonModalProps> = ({
             <div className="text-[11px] font-semibold text-emerald-400 mb-1">{matchB.competitionName} · {matchB.season}</div>
             <div className="flex items-center justify-between gap-3 py-2">
               <div className="flex items-center gap-2">
-                <ClubCrest name={matchB.homeTeam.name} code={matchB.homeTeam.code} primaryColor={matchB.homeTeam.crestColor} size="sm" />
+                <ClubCrest name={matchB.homeTeam.name} teamId={matchB.homeTeam.id} crestUrl={matchB.homeTeam.crestUrl} code={matchB.homeTeam.code} primaryColor={matchB.homeTeam.crestColor} size="sm" />
                 <span className="text-xs font-bold text-white truncate">{matchB.homeTeam.name}</span>
               </div>
-              <span className="font-mono text-xl font-black text-white">{matchB.score.home}</span>
+              <span className="font-mono text-xl font-black text-white tabular-nums">{matchB.score.home ?? '—'}</span>
             </div>
             <div className="flex items-center justify-between gap-3 py-2">
               <div className="flex items-center gap-2">
-                <ClubCrest name={matchB.awayTeam.name} code={matchB.awayTeam.code} primaryColor={matchB.awayTeam.crestColor} size="sm" />
+                <ClubCrest name={matchB.awayTeam.name} teamId={matchB.awayTeam.id} crestUrl={matchB.awayTeam.crestUrl} code={matchB.awayTeam.code} primaryColor={matchB.awayTeam.crestColor} size="sm" />
                 <span className="text-xs font-bold text-white truncate">{matchB.awayTeam.name}</span>
               </div>
-              <span className="font-mono text-xl font-black text-white">{matchB.score.away}</span>
+              <span className="font-mono text-xl font-black text-white tabular-nums">{matchB.score.away ?? '—'}</span>
             </div>
             {/* Goalscorers for Match B */}
             {matchB.events && matchB.events.filter((e) => e.type === 'GOAL' || e.type === 'PENALTY_GOAL').length > 0 && (

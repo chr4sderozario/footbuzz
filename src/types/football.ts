@@ -15,7 +15,10 @@ export type MatchStatus =
   | 'PEN'
   | 'UPCOMING';
 
-export type FootballGender = 'MEN' | 'WOMEN' | 'YOUTH' | 'MIXED' | 'UNKNOWN';
+export type FootballGender = 'MEN' | 'WOMEN' | 'MIXED' | 'UNKNOWN';
+export type FootballAgeGroup = 'SENIOR' | 'U23' | 'U21' | 'U20' | 'U19' | 'U18' | 'U17' | 'YOUTH' | 'UNKNOWN';
+export type CompetitionScope = 'CLUB' | 'INTERNATIONAL' | 'UNKNOWN';
+export type CompetitionFormat = 'DOMESTIC_LEAGUE' | 'DOMESTIC_CUP' | 'CONTINENTAL' | 'WORLD_TOURNAMENT' | 'FRIENDLY' | 'UNKNOWN';
 export type GlobalGenderFilter = 'ALL' | 'MEN' | 'WOMEN' | 'YOUTH' | 'UNCLASSIFIED';
 
 export type NormalizedMatchStatus =
@@ -253,7 +256,17 @@ export interface Match {
   competitionName: string;
   competitionCategory: 'league' | 'cup' | 'international' | string;
   competitionEmblem?: string;
+  leagueId?: string;
+  competitionSlug?: string;
+  competitionCountry?: string;
   gender?: FootballGender; // 'MEN' | 'WOMEN' | 'MIXED' | 'UNKNOWN'
+  ageGroup?: FootballAgeGroup;
+  competitionScope?: CompetitionScope;
+  competitionFormat?: CompetitionFormat;
+  priorityTier?: 1 | 2 | 3;
+  sortPriority?: number;
+  whereToWatch?: string[];
+  sourceVerified?: boolean;
   statusNormalized?: NormalizedMatchStatus;
   kickoffTimestamp?: number; // epoch milliseconds of scheduled kickoff
   liveClock?: MatchLiveClock;

@@ -1,7 +1,12 @@
 User-agent: *
 Allow: /
+Allow: /founder
+Allow: /acknowledgements
 Allow: /favicon.png
+Allow: /favicon-48x48.png
+Allow: /favicon-512x512.png
 Allow: /favicon.ico
 Allow: /sitemap.xml
+Allow: /llms.txt
 
 Sitemap: https://footbuzz.in/sitemap.xml
