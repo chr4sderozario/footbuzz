@@ -17,7 +17,6 @@ import {
 import { FootballNewsItem } from '../../types/football';
 import { useApp } from '../../context/AppContext';
 import { CategoryFilterBar } from '../common/CategoryFilterBar';
-import { AdSlot } from '../common/AdSlot';
 import { matchesCategoryFilter } from '../../utils/footballClassification';
 
 export const LightningNewsPage: React.FC = () => {
@@ -127,10 +126,9 @@ export const LightningNewsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Category Filter + Ad Slot */}
+      {/* Category Filter */}
       <div className="space-y-4">
         <CategoryFilterBar value={preferredCategory} onChange={setPreferredCategory} />
-        <AdSlot placement="NEWS_INLINE" />
       </div>
 
       {/* Search and Player Filters */}

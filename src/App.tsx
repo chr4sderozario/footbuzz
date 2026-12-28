@@ -38,6 +38,8 @@ import { AcknowledgementsPage } from './components/founder/AcknowledgementsPage'
 import { ContactPage } from './components/common/ContactPage';
 import { LegalPage } from './components/common/LegalPage';
 import { AboutPage } from './components/common/AboutPage';
+import { NotFoundPage } from './components/common/NotFoundPage';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import {
   HOME_SEO,
   FOUNDER_SEO,
@@ -82,6 +84,9 @@ const MainContent: React.FC = () => {
     } else if (currentTab === 'about') {
       applyClientSeo(ABOUT_SEO);
       syncFounderJsonLd(false);
+    } else if (currentTab === 'not-found') {
+      document.title = 'Page Not Found — FootBuzz';
+      syncFounderJsonLd(false);
     } else {
       applyClientSeo(HOME_SEO);
       syncFounderJsonLd(false);
@@ -124,6 +129,7 @@ const MainContent: React.FC = () => {
       {currentTab === 'privacy' && <LegalPage variant="privacy" />}
       {currentTab === 'terms' && <LegalPage variant="terms" />}
       {currentTab === 'about' && <AboutPage />}
+      {currentTab === 'not-found' && <NotFoundPage />}
     </main>
   );
 };
@@ -152,7 +158,8 @@ const AppShell: React.FC = () => {
         clean === '/profile' ||
         clean === '/favourite-teams' ||
         clean === '/saved-matches' ||
-        clean === '/settings'
+        clean === '/settings' ||
+        !['/', '/home', '/index.html'].includes(clean)
       );
     }
     return false;
@@ -163,14 +170,17 @@ const AppShell: React.FC = () => {
     currentTab === 'contact' ||
     currentTab === 'privacy' ||
     currentTab === 'terms' ||
-    currentTab === 'about';
+    currentTab === 'about' ||
+    currentTab === 'not-found';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F8F7] text-[#0B1210] selection:bg-emerald-500/30 selection:text-emerald-900 transition-colors">
+    <div className="min-h-screen flex flex-col bg-[#F6F8F7] dark:bg-[#08121E] text-[#0B1210] dark:text-slate-100 selection:bg-emerald-500/30 selection:text-emerald-900 transition-colors">
       {!skipIntroOnArrival && <IntroVideoOverlay />}
       <Header />
       {!isEditorialView && <LiveScoreTicker />}
-      <MainContent />
+      <ErrorBoundary>
+        <MainContent />
+      </ErrorBoundary>
       <Footer />
       <MobileBottomNav />
       <ToastContainer />

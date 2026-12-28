@@ -10,7 +10,6 @@ import {
   Shield,
   Bell,
   Globe,
-  Crown,
   Heart,
   Bookmark,
   Settings,
@@ -28,7 +27,6 @@ import {
 import { AccountSection, getUserInitials, useApp } from '../../context/AppContext';
 import { COMMON_TIMEZONES } from '../../config/platformConfig';
 import { CategoryFilterBar } from '../common/CategoryFilterBar';
-import { SubscriptionPlansModal } from '../common/SubscriptionPlansModal';
 import { footballApi } from '../../services/footballApi';
 
 export const AccountPage: React.FC = () => {
@@ -52,8 +50,6 @@ export const AccountPage: React.FC = () => {
     updatePrivacySettings,
     notificationPreferences,
     updateNotificationPreferences,
-    subscription,
-    isAdFree,
     toggleFollowTeam,
     toggleFollowNationalTeam,
     toggleBookmarkMatch,
@@ -74,7 +70,6 @@ export const AccountPage: React.FC = () => {
   const [savingName, setSavingName] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
-  const [subModalOpen, setSubModalOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
@@ -216,14 +211,6 @@ export const AccountPage: React.FC = () => {
               )}
             </p>
           </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {isAdFree && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#081521] text-[#FFB800] text-xs font-bold">
-              <Crown className="w-3.5 h-3.5" /> FootBuzz Plus
-            </span>
-          )}
         </div>
       </section>
 
@@ -619,50 +606,7 @@ export const AccountPage: React.FC = () => {
               </div>
             </section>
 
-            {/* 3. Membership Status */}
-            <section className="bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700 rounded-2xl p-5 space-y-4 shadow-xs flex flex-col justify-between">
-              <div className="space-y-3">
-                <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
-                  <Crown className="w-4 h-4 text-[#FFB800]" /> Membership Status
-                </h2>
-
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Current Plan:</span>
-                    <span className="font-bold text-slate-900 dark:text-white">
-                      {isAdFree ? 'FootBuzz Plus' : 'Free'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Status:</span>
-                    <span className="font-mono font-bold text-[#008F72]">
-                      {subscription?.status || 'FREE'}
-                    </span>
-                  </div>
-                  {subscription?.expiresAt && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500">Expires:</span>
-                      <span className="font-mono text-slate-700 dark:text-slate-300">
-                        {new Date(subscription.expiresAt).toLocaleDateString()}
-                      </span>
-                    </div>
-                  )}
-                  <div className="text-[11px] text-slate-500 pt-1 border-t border-slate-200 dark:border-slate-700">
-                    Payments and checkout are currently disabled.
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSubModalOpen(true)}
-                className="w-full py-2.5 rounded-xl bg-[#081521] hover:bg-slate-900 text-[#FFB800] text-xs font-bold transition-colors cursor-pointer"
-              >
-                {isAdFree ? 'Manage FootBuzz Plus' : 'View FootBuzz Plus Details'}
-              </button>
-            </section>
-
-            {/* 4. Notification Preferences */}
+            {/* 3. Notification Preferences */}
             <section className="bg-white dark:bg-[#0d1f2f] border border-slate-200 dark:border-slate-700 rounded-2xl p-5 space-y-3 shadow-xs">
               <h2 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-2">
                 <Bell className="w-4 h-4 text-[#008F72]" /> Notification Preferences
@@ -697,15 +641,6 @@ export const AccountPage: React.FC = () => {
                 <Shield className="w-4 h-4 text-[#008F72]" /> Privacy Settings
               </h2>
               <div className="space-y-1">
-                <label className="flex items-center justify-between py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-                  <span>Allow non-intrusive sponsored placements</span>
-                  <input
-                    type="checkbox"
-                    checked={privacySettings.adConsent}
-                    onChange={(e) => updatePrivacySettings({ adConsent: e.target.checked })}
-                    className="w-4 h-4 accent-[#008F72]"
-                  />
-                </label>
                 <label className="flex items-center justify-between py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
                   <span>Basic anonymized analytics consent</span>
                   <input
@@ -788,7 +723,6 @@ export const AccountPage: React.FC = () => {
         </div>
       )}
 
-      <SubscriptionPlansModal isOpen={subModalOpen} onClose={() => setSubModalOpen(false)} />
     </div>
   );
 };

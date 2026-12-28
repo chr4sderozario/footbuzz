@@ -32,13 +32,13 @@ export const PlayersPage: React.FC = () => {
   return (
     <div className="space-y-6 pb-16 animate-in fade-in duration-200">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 p-5 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 font-display">
-            Football Players & Icons
+          <h1 className="text-xl sm:text-2xl font-bold text-[#111827]">
+            Players & Icons
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Player performance ratings, goal records, ISL heroes, and world legends.
+          <p className="text-xs text-[#64748B] mt-0.5">
+            Goal records, season statistics, Indian football heroes, and legends.
           </p>
         </div>
 
@@ -88,16 +88,17 @@ export const PlayersPage: React.FC = () => {
             <div
               key={player.id}
               onClick={() => navigateTo('player-detail', { playerId: player.id })}
-              className="group p-5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 hover:border-[#009270] hover:shadow-md transition-all cursor-pointer space-y-3"
+              className="group p-4 rounded-2xl bg-white border border-slate-200 hover:border-[#008F72] hover:shadow-sm transition-all duration-200 cursor-pointer space-y-3"
             >
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
                   <PlayerAvatar
                     id={player.id}
                     name={player.name}
                     photoUrl={player.photoUrl}
                     number={player.number}
                     size="md"
+                    rounded="full"
                   />
                   <div>
                     <h2 className="text-sm font-black text-slate-900 group-hover:text-[#009270] transition-colors flex items-center gap-1.5">
@@ -131,20 +132,22 @@ export const PlayersPage: React.FC = () => {
               </div>
 
               {/* Stats Summary Row */}
-              <div className="grid grid-cols-3 gap-2 p-2 rounded-xl bg-slate-50 border border-slate-100 text-center text-xs">
+              <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-[#F5F7FA] border border-slate-200/80 text-center text-xs">
                 <div>
-                  <div className="text-[10px] text-slate-400">Rating</div>
-                  <div className="font-mono font-black text-[#009270]">
-                    {player.seasonStats.rating.toFixed(1)}
+                  <div className="text-[10px] text-[#64748B]">Rating</div>
+                  <div className="tabular-nums font-bold text-[#006B56]">
+                    {typeof player.seasonStats?.rating === 'number'
+                      ? player.seasonStats.rating.toFixed(1)
+                      : '—'}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-slate-400">Goals</div>
-                  <div className="font-mono font-black text-slate-900">{player.seasonStats.goals}</div>
+                  <div className="text-[10px] text-[#64748B]">Goals</div>
+                  <div className="tabular-nums font-bold text-[#111827]">{player.seasonStats?.goals ?? '—'}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-slate-400">Assists</div>
-                  <div className="font-mono font-black text-slate-900">{player.seasonStats.assists}</div>
+                  <div className="text-[10px] text-[#64748B]">Assists</div>
+                  <div className="tabular-nums font-bold text-[#111827]">{player.seasonStats?.assists ?? '—'}</div>
                 </div>
               </div>
 

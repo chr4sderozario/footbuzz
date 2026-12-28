@@ -49,6 +49,12 @@ import { ComingSoonModal, ComingSoonFeatureType } from '../common/ComingSoonModa
 import { PlayerAvatar } from '../common/PlayerAvatar';
 import { footballApi } from '../../services/footballApi';
 import { getMatchMood, getMatchCountdown } from '../../utils/footballUtils';
+import {
+  formatEventMinute,
+  getEventActorLabel,
+  normalizeEspnEvents,
+  normalizeEspnLineups,
+} from '../../utils/matchEventNormalizer';
 
 type MatchTab =
   | 'overview'
@@ -78,7 +84,10 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
   const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [playerCompareIds, setPlayerCompareIds] = useState<[string, string] | null>(null);
-  const [selectedPlayerForModal, setSelectedPlayerForModal] = useState<LineupPlayer | null>(null);
+  const [selectedPlayerForModal, setSelectedPlayerForModal] = useState<{
+    player: LineupPlayer;
+    teamName: string;
+  } | null>(null);
   const [ticketModalOpen, setTicketModalOpen] = useState(false);
   const [comingSoonFeature, setComingSoonFeature] = useState<ComingSoonFeatureType | null>(null);
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
@@ -197,96 +206,62 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
     return hasAnyStat ? result : null;
   };
 
-  // Helper to extract events/goals from real provider summary
-  const extractEventsFromSummary = (summary: any): any[] => {
-    const rawDetails = summary?.header?.competitions?.[0]?.details || summary?.details || summary?.keyEvents || summary?.events || [];
-    const events: any[] = [];
-    if (Array.isArray(rawDetails)) {
-      for (let idx = 0; idx < rawDetails.length; idx++) {
-        const d = rawDetails[idx];
-        const isGoal = d.type?.text === 'Goal' || d.type?.id === '70' || d.scoringPlay === true;
-        const isCard = d.type?.text?.includes('Card') || d.type?.name?.includes('Card');
-        const isYellow = isCard && (d.type?.text?.includes('Yellow') || d.type?.id === '51');
-        const isRed = isCard && (d.type?.text?.includes('Red') || d.type?.id === '52');
-        const isSub = d.type?.text === 'Substitution' || d.type?.id === '11';
-
-        let type: any = 'GOAL';
-        if (isYellow) type = 'YELLOW_CARD';
-        else if (isRed) type = 'RED_CARD';
-        else if (isSub) type = 'SUBSTITUTION';
-        else if (isGoal) type = 'GOAL';
-        else continue;
-
-        const teamId = String(d.team?.id || '');
-        const athlete = d.athletesInvolved?.[0] || d.athlete || {};
-        const rawClock = d.clock?.displayValue || d.clock?.value || '0';
-        const eventMin = parseInt(String(rawClock).replace("'", ''), 10) || 0;
-
-        events.push({
-          id: `ev-${d.id || `${eventMin}-${idx}`}`,
-          minute: eventMin,
-          type,
-          teamId: `team-${teamId}`,
-          teamName: d.team?.displayName || (teamId.includes(match.homeTeam.id.replace('team-', '')) ? match.homeTeam.name : match.awayTeam.name),
-          playerId: athlete.id ? `p-${athlete.id}` : undefined,
-          playerName: athlete.fullName || athlete.displayName || athlete.name || athlete.shortName || (d.team?.displayName || match.homeTeam.name),
-          detail: d.text || d.description || d.type?.text,
-          isHomeTeam: teamId.includes(match.homeTeam.id.replace('team-', '')),
-        });
-      }
-    }
-    return events;
+  // Helper to extract events/goals from real provider summary using centralized verified normalizer
+  const extractEventsFromSummary = (summary: any) => {
+    return normalizeEspnEvents({
+      keyEvents: summary?.keyEvents || [],
+      headerDetails: summary?.header?.competitions?.[0]?.details || summary?.details || [],
+      plays: summary?.plays || [],
+      homeTeamId: match.homeTeam.id,
+      homeTeamName: match.homeTeam.name,
+      awayTeamId: match.awayTeam.id,
+      awayTeamName: match.awayTeam.name,
+    });
   };
 
-  // Helper to extract confirmed lineups from real provider rosters
-  const extractLineupsFromSummary = (summary: any): any => {
-    const rosters = summary?.rosters;
-    if (!Array.isArray(rosters) || rosters.length < 2) return null;
-    const parseLineup = (roster: any, isHome: boolean) => {
-      const starting = (roster.roster || []).filter((p: any) => p.starter === true);
-      const bench = (roster.roster || []).filter((p: any) => p.starter === false);
-      const coach = roster.coach?.[0]?.displayName || (isHome ? 'Manager' : 'Head Coach');
-      const teamLabel = isHome ? match.homeTeam.name : match.awayTeam.name;
-      const formatPlayer = (p: any, idx: number) => {
-        const jerseyNum = parseInt(String(p.jersey || p.athlete?.jersey || '0'), 10) || 1;
-        const athleteName =
-          p.athlete?.fullName ||
-          p.athlete?.displayName ||
-          p.athlete?.name ||
-          p.athlete?.shortName ||
-          p.displayName ||
-          p.name ||
-          `${teamLabel} #${jerseyNum}`;
-        return {
-          playerId: `p-${p.athlete?.id || `${isHome ? 'h' : 'a'}-${jerseyNum}-${idx}`}`,
-          name: athleteName,
-          shirtNumber: jerseyNum,
-          position: p.position?.abbreviation || p.athlete?.position?.abbreviation || 'MF',
-          gridPosition: { x: 50, y: 50 },
-          isCaptain: p.captain || false,
-        };
-      };
-      return {
-        formation: roster.formation || '—',
-        coach,
-        startingXI: starting.map(formatPlayer),
-        bench: bench.map(formatPlayer),
-      };
-    };
-    return {
-      home: parseLineup(rosters[0], true),
-      away: parseLineup(rosters[1], false),
-    };
+  // Helper to extract confirmed lineups from real provider rosters using centralized normalizer
+  const extractLineupsFromSummary = (summary: any) => {
+    return normalizeEspnLineups(
+      summary?.rosters,
+      match.homeTeam.id,
+      match.homeTeam.name,
+      match.awayTeam.id,
+      match.awayTeam.name
+    );
   };
 
-  // Combined Active Verified Match Data
-  const activeStats = match.statistics || (summaryData ? extractStatisticsFromSummary(summaryData) : undefined);
-  const activeEvents = match.events && match.events.length > 0 ? match.events : (summaryData ? extractEventsFromSummary(summaryData) : []);
-  const activeLineups = match.lineups || (summaryData ? extractLineupsFromSummary(summaryData) : undefined);
+  const teamNamesList = [match.homeTeam.name, match.awayTeam.name, match.homeTeam.shortName, match.awayTeam.shortName].filter(Boolean);
 
-  // Real match events
+  // Check if any pre-cached event wrongly stored a team name as playerName
+  const hasCorruptCachedEvents =
+    Array.isArray(match.events) &&
+    match.events.some(
+      (ev) =>
+        ev.playerName &&
+        [match.homeTeam.name, match.awayTeam.name].some(
+          (t) => t && t.toLowerCase() === ev.playerName.trim().toLowerCase()
+        )
+    );
+
+  // Combined Active Verified Match Data (prefer freshly normalized summaryData when available)
+  const summaryStats = summaryData ? extractStatisticsFromSummary(summaryData) : undefined;
+  const summaryEvents = summaryData ? extractEventsFromSummary(summaryData) : [];
+  const summaryLineups = summaryData ? extractLineupsFromSummary(summaryData) : undefined;
+
+  const activeStats = summaryStats || match.statistics;
+  const activeEvents =
+    summaryEvents.length > 0
+      ? summaryEvents
+      : hasCorruptCachedEvents
+      ? []
+      : match.events || [];
+  const activeLineups = summaryLineups || match.lineups;
+
+  // Real match events (includes regular goals, penalties, and own goals)
   const goalEvents = Array.isArray(activeEvents)
-    ? activeEvents.filter((e) => e.type === 'GOAL' || e.type === 'PENALTY_GOAL')
+    ? activeEvents.filter(
+        (e) => e.type === 'GOAL' || e.type === 'PENALTY_GOAL' || e.type === 'OWN_GOAL'
+      )
     : [];
 
   const subEvents = Array.isArray(activeEvents)
@@ -297,12 +272,20 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
     ? activeEvents.filter((e) => e.type === 'YELLOW_CARD' || e.type === 'RED_CARD')
     : [];
 
-  // Moment of the Match (latest decisive goal or card)
-  const keyMoment = goalEvents.length > 0
-    ? goalEvents[goalEvents.length - 1]
-    : cardEvents.length > 0
-    ? cardEvents[cardEvents.length - 1]
-    : null;
+  const isGoalForHome = (g: any) =>
+    g.isHomeTeam === true || g.teamId === match.homeTeam.id;
+
+  const formatGoalTag = (g: any) => {
+    if (g.type === 'PENALTY_GOAL') return ' (P)';
+    if (g.type === 'OWN_GOAL') return ' (OG)';
+    return '';
+  };
+
+  // Moment of the Match (latest decisive goal or red card)
+  const keyMoment =
+    goalEvents.length > 0
+      ? goalEvents[goalEvents.length - 1]
+      : cardEvents.find((c) => c.type === 'RED_CARD') || cardEvents[cardEvents.length - 1] || null;
 
   const statBar = (
     label: string,
@@ -439,36 +422,47 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
         </div>
       </div>
 
-      {/* Signature Scorecard Header */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-8 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100 text-xs text-slate-600">
-          <div className="flex items-center gap-2 flex-wrap">
+      {/* Compact Signature Scorecard Header */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-6 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 text-xs text-[#64748B]">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
+            {match.competitionEmblem && (
+              <img
+                src={match.competitionEmblem}
+                alt=""
+                className="w-4 h-4 object-contain shrink-0"
+                loading="lazy"
+                referrerPolicy="no-referrer"
+              />
+            )}
             <button
               onClick={() => navigateTo('competition-detail', { competitionId: match.competitionId })}
-              className="font-bold text-[#00745A] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#009270] rounded"
+              className="font-bold text-[#006B56] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#008F72] rounded"
             >
               {match.competitionName}
             </button>
-            {match.round && <span className="font-semibold text-slate-700">· {match.round}</span>}
-            {match.season && <span>· {match.season}</span>}
+            {match.round && <span className="font-medium text-slate-600">· {match.round}</span>}
+            {match.season && <span className="tabular-nums">· {match.season}</span>}
           </div>
 
-          <div className="flex items-center flex-wrap gap-2 text-slate-600 tabular-nums">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+          <div className="flex items-center flex-wrap gap-2 text-[#64748B] tabular-nums">
+            <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <span>{match.date}</span>
-            {match.venue && (
+            {match.time && <span>· {match.time}{match.timezone ? ` ${match.timezone}` : ''}</span>}
+            {match.venue && match.venue !== 'Stadium' && (
               <>
-                <span>·</span>
-                <span className="flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" /> {match.venue}
+                <span className="hidden sm:inline">·</span>
+                <span className="hidden sm:flex items-center gap-1 truncate max-w-[200px]">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span className="truncate">{match.venue}</span>
                 </span>
               </>
             )}
           </div>
         </div>
 
-        {/* Scoreboard Area (Mobile 360px safe) */}
-        <div className="py-3 sm:py-4 grid grid-cols-3 items-center gap-2 sm:gap-4 text-center">
+        {/* Scoreboard Area (Mobile 360px safe, ~15% tighter) */}
+        <div className="py-2 grid grid-cols-3 items-center gap-2 sm:gap-4 text-center">
           {/* Home Team */}
           <div
             role="button"
@@ -480,7 +474,7 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
                 navigateTo('team-detail', { teamId: match.homeTeam.id });
               }
             }}
-            className="flex flex-col items-center gap-2 cursor-pointer group min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#009270] rounded-xl p-1"
+            className="flex flex-col items-center gap-2 cursor-pointer group min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#008F72] rounded-xl p-1"
           >
             <ClubCrest
               teamId={match.homeTeam.id}
@@ -488,47 +482,44 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
               code={match.homeTeam.code}
               country={match.homeTeam.country}
               crestUrl={match.homeTeam.crestUrl}
-              size="md"
-              className="sm:w-16 sm:h-16 sm:text-base"
+              size="lg"
+              className="w-12 h-12 sm:w-16 sm:h-16"
             />
             <div className="min-w-0 w-full">
-              <div className="text-xs sm:text-lg font-extrabold text-slate-900 group-hover:text-[#009270] transition-colors leading-tight line-clamp-2 break-words">
+              <div className="text-xs sm:text-base font-bold text-[#111827] group-hover:text-[#008F72] transition-colors leading-tight line-clamp-2 break-words">
                 {match.homeTeam.name}
               </div>
-              {match.homeTeam.country && (
-                <div className="text-[11px] sm:text-xs text-slate-500 truncate mt-0.5">{match.homeTeam.country}</div>
-              )}
             </div>
           </div>
 
           {/* Central Score and Status */}
-          <div className="flex flex-col items-center justify-center space-y-2 min-w-0">
+          <div className="flex flex-col items-center justify-center gap-1.5 min-w-0">
             {isLive ? (
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#F5A524] text-[#0B1210] font-black text-[11px] sm:text-xs tabular-nums">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#F5A524] text-[#0B172A] font-bold text-[11px] tabular-nums">
                 <span>{match.status === 'HT' ? 'HT' : match.minute ? `LIVE ${match.minute}'` : 'LIVE'}</span>
               </div>
             ) : match.status === 'FINISHED' ? (
-              <div className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-600">
-                Full Time {match.score.penalties ? '(Pens)' : ''}
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                Full Time{match.score.penalties ? ' (Pens)' : ''}
               </div>
             ) : match.status === 'POSTPONED' ? (
-              <div className="px-2.5 py-1 rounded bg-amber-100 text-amber-900 font-bold text-[11px] sm:text-xs">
+              <div className="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 font-semibold text-[11px]">
                 {match.postponedReason || 'Postponed'}
               </div>
             ) : (
-              <div className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded tabular-nums">
+              <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-md tabular-nums">
                 <Clock className="w-3 h-3 text-slate-500 shrink-0" />
                 <span className="truncate">{countdown.text}</span>
               </div>
             )}
 
             {isLive || match.status === 'FINISHED' || (match.score.home !== null && match.score.away !== null) ? (
-              <div className="flex items-center justify-center gap-1.5 sm:gap-3">
-                <span className="text-3xl sm:text-5xl font-black text-slate-900 tabular-nums">
+              <div className="flex items-center justify-center gap-2 sm:gap-3">
+                <span className="text-3xl sm:text-5xl font-extrabold text-[#111827] tabular-nums tracking-tight">
                   {match.score.home !== null && !isNaN(match.score.home) ? match.score.home : '—'}
                 </span>
                 <span className="text-slate-300 text-xl sm:text-2xl font-light">–</span>
-                <span className="text-3xl sm:text-5xl font-black text-slate-900 tabular-nums">
+                <span className="text-3xl sm:text-5xl font-extrabold text-[#111827] tabular-nums tracking-tight">
                   {match.score.away !== null && !isNaN(match.score.away) ? match.score.away : '—'}
                 </span>
               </div>
@@ -537,7 +528,7 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
             )}
 
             {match.score.penalties && (
-              <div className="text-[11px] sm:text-xs tabular-nums text-[#00745A] font-bold">
+              <div className="text-[11px] tabular-nums text-[#006B56] font-semibold">
                 Pens: {match.score.penalties.home} – {match.score.penalties.away}
               </div>
             )}
@@ -554,7 +545,7 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
                 navigateTo('team-detail', { teamId: match.awayTeam.id });
               }
             }}
-            className="flex flex-col items-center gap-2 cursor-pointer group min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#009270] rounded-xl p-1"
+            className="flex flex-col items-center gap-2 cursor-pointer group min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#008F72] rounded-xl p-1"
           >
             <ClubCrest
               teamId={match.awayTeam.id}
@@ -562,42 +553,41 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
               code={match.awayTeam.code}
               country={match.awayTeam.country}
               crestUrl={match.awayTeam.crestUrl}
-              size="md"
-              className="sm:w-16 sm:h-16 sm:text-base"
+              size="lg"
+              className="w-12 h-12 sm:w-16 sm:h-16"
             />
             <div className="min-w-0 w-full">
-              <div className="text-xs sm:text-lg font-extrabold text-slate-900 group-hover:text-[#009270] transition-colors leading-tight line-clamp-2 break-words">
+              <div className="text-xs sm:text-base font-bold text-[#111827] group-hover:text-[#008F72] transition-colors leading-tight line-clamp-2 break-words">
                 {match.awayTeam.name}
               </div>
-              {match.awayTeam.country && (
-                <div className="text-[11px] sm:text-xs text-slate-500 truncate mt-0.5">{match.awayTeam.country}</div>
-              )}
             </div>
           </div>
         </div>
 
-        {/* Goalscorers Timeline — placed BELOW scoreboard row so it never overlaps team names on 360px screens */}
+        {/* Goalscorers under scoreboard — strictly verified player names, never team names */}
         {(isLive || match.status === 'FINISHED') && goalEvents.length > 0 && (
-          <div className="w-full max-w-2xl mx-auto pt-3 grid grid-cols-2 gap-3 text-xs border-t border-slate-100">
+          <div className="w-full max-w-2xl mx-auto pt-2.5 grid grid-cols-2 gap-3 text-xs border-t border-slate-100">
             <div className="text-right space-y-1 pr-3 border-r border-slate-200 min-w-0">
-              {goalEvents
-                .filter((g) => g.isHomeTeam || g.teamId === match.homeTeam.id)
-                .map((g, idx) => (
-                  <div key={`hs-${idx}`} className="flex items-center justify-end gap-1.5 text-slate-800 min-w-0">
-                    <span className="font-semibold truncate">{g.playerName}</span>
-                    <span className="tabular-nums text-slate-500 shrink-0">{g.minute}'</span>
-                  </div>
-                ))}
+              {goalEvents.filter(isGoalForHome).map((g, idx) => (
+                <div key={`hs-${g.id || idx}`} className="flex items-center justify-end gap-1.5 text-slate-800 min-w-0">
+                  <span className="font-medium truncate">
+                    {getEventActorLabel(g, teamNamesList)}
+                    {formatGoalTag(g)}
+                  </span>
+                  <span className="tabular-nums text-[#64748B] shrink-0">{formatEventMinute(g)}</span>
+                </div>
+              ))}
             </div>
             <div className="text-left space-y-1 pl-1 min-w-0">
-              {goalEvents
-                .filter((g) => !g.isHomeTeam && g.teamId !== match.homeTeam.id)
-                .map((g, idx) => (
-                  <div key={`as-${idx}`} className="flex items-center justify-start gap-1.5 text-slate-800 min-w-0">
-                    <span className="tabular-nums text-slate-500 shrink-0">{g.minute}'</span>
-                    <span className="font-semibold truncate">{g.playerName}</span>
-                  </div>
-                ))}
+              {goalEvents.filter((g) => !isGoalForHome(g)).map((g, idx) => (
+                <div key={`as-${g.id || idx}`} className="flex items-center justify-start gap-1.5 text-slate-800 min-w-0">
+                  <span className="tabular-nums text-[#64748B] shrink-0">{formatEventMinute(g)}</span>
+                  <span className="font-medium truncate">
+                    {getEventActorLabel(g, teamNamesList)}
+                    {formatGoalTag(g)}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -668,27 +658,29 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
       </div>
 
       {/* ========================================================================= */}
-      {/* MOMENT OF THE MATCH (WHERE REAL DATA SUPPORTS IT) */}
+      {/* MOMENT OF THE MATCH (ONLY REAL, ACCURATELY ATTRIBUTED EVENTS) */}
       {/* ========================================================================= */}
       {keyMoment && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-emerald-500/10 to-blue-500/10 border border-amber-200/80 flex items-center justify-between gap-4 shadow-xs">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center font-bold text-lg shadow-md shrink-0">
-              <Flame className="w-5 h-5 fill-current" />
+        <div className="p-4 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-4 shadow-xs">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+              <Flame className="w-5 h-5" />
             </div>
-            <div>
-              <div className="text-[11px] font-black uppercase tracking-wider text-amber-900 font-mono">
-                Moment of the Match · {keyMoment.minute}'
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 tabular-nums">
+                Moment of the Match · {formatEventMinute(keyMoment)}
               </div>
-              <div className="font-extrabold text-sm text-slate-900">
-                {keyMoment.playerName} ({keyMoment.teamName}) — {keyMoment.detail || 'Decisive Goal'}
+              <div className="font-bold text-sm text-[#111827] truncate">
+                {getEventActorLabel(keyMoment, teamNamesList)}
+                {formatGoalTag(keyMoment)}
+              </div>
+              <div className="text-xs text-[#64748B] truncate">
+                {keyMoment.teamName}
+                {keyMoment.assistPlayerName ? ` · Assist: ${keyMoment.assistPlayerName}` : ''}
+                {keyMoment.type === 'RED_CARD' ? ' · Red Card' : ''}
               </div>
             </div>
           </div>
-
-          <span className="text-[11px] font-mono text-slate-500 font-bold shrink-0">
-            Verified Event
-          </span>
         </div>
       )}
 
@@ -706,53 +698,50 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
             )}
           </div>
 
-          {/* Goal Scorers Showcase (Feature: Detailed Player Goal Stats) */}
+          {/* Goal Scorers Showcase (Strictly Verified Player Names & Assists) */}
           {(isLive || match.status === 'FINISHED') && goalEvents.length > 0 && (
-            <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-emerald-500/5 to-slate-50 border border-amber-200/80 space-y-3">
-              <div className="flex items-center justify-between text-xs font-black text-slate-900 pb-2 border-b border-amber-200/60">
-                <span className="flex items-center gap-1.5 uppercase tracking-wider">
-                  <span className="text-amber-500">⚽</span> Match Goalscorers
-                </span>
-                <span className="text-slate-500 font-mono text-[11px] font-bold">
-                  {goalEvents.length} Total {goalEvents.length === 1 ? 'Goal' : 'Goals'}
+            <div className="p-4 rounded-2xl bg-[#F5F7FA] border border-slate-200 space-y-3">
+              <div className="flex items-center justify-between text-xs font-bold text-[#111827] pb-2 border-b border-slate-200">
+                <span className="uppercase tracking-wider">Match Goalscorers</span>
+                <span className="text-[#64748B] tabular-nums text-[11px] font-semibold">
+                  {goalEvents.length} {goalEvents.length === 1 ? 'Goal' : 'Goals'}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {goalEvents.map((g, idx) => (
-                  <div
-                    key={`ov-goal-${idx}-${g.playerName}`}
-                    onClick={() => {
-                      if (g.playerId) {
-                        navigateTo('player-detail', { playerId: g.playerId });
-                      }
-                    }}
-                    className={`p-2.5 rounded-xl bg-white border border-slate-200/90 flex items-center justify-between gap-2.5 shadow-2xs hover:border-[#009270] transition-all ${
-                      g.playerId ? 'cursor-pointer hover:scale-[1.01]' : ''
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <PlayerAvatar
-                        id={g.playerId}
-                        name={g.playerName}
-                        size="sm"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-xs font-black text-slate-900 truncate hover:text-[#009270]">
-                          {g.playerName}
-                        </div>
-                        <div className="text-[10px] text-slate-500 truncate">
-                          {g.teamName || (g.isHomeTeam ? match.homeTeam.name : match.awayTeam.name)}
+                {goalEvents.map((g, idx) => {
+                  const actor = getEventActorLabel(g, teamNamesList);
+                  return (
+                    <div
+                      key={`ov-goal-${g.id || idx}`}
+                      onClick={() => {
+                        if (g.playerId) {
+                          navigateTo('player-detail', { playerId: g.playerId });
+                        }
+                      }}
+                      className={`p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2.5 hover:border-[#008F72] transition-colors ${
+                        g.playerId ? 'cursor-pointer' : ''
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <PlayerAvatar id={g.playerId} name={actor} size="sm" rounded="full" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[#111827] truncate">
+                            {actor}
+                            {formatGoalTag(g)}
+                          </div>
+                          <div className="text-[11px] text-[#64748B] truncate">
+                            {g.teamName || (isGoalForHome(g) ? match.homeTeam.name : match.awayTeam.name)}
+                            {g.assistPlayerName ? ` · Assist: ${g.assistPlayerName}` : ''}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-mono text-xs font-bold">
-                        ⚽ {g.minute}'
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[#006B56] tabular-nums text-xs font-bold shrink-0">
+                        {formatEventMinute(g)}
                       </span>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1100,24 +1089,29 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
       {/* TAB 2: KEY EVENTS & MOMENTS */}
       {/* ========================================================================= */}
       {activeTab === 'commentary' && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-6">
-          <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider font-display">Match Events & Timeline</h3>
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
+          <h3 className="text-sm font-bold text-[#111827] uppercase tracking-wider">Match Events & Timeline</h3>
 
-          {/* Sub Events Animations Indicator */}
+          {/* Substitutions Strip */}
           {subEvents.length > 0 && (
             <div className="space-y-2">
-              <div className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                <Repeat className="w-3.5 h-3.5 text-blue-600" />
-                Verified Substitutions
+              <div className="text-xs font-semibold text-[#64748B] uppercase tracking-wider flex items-center gap-1.5">
+                <Repeat className="w-3.5 h-3.5 text-[#008F72]" />
+                Substitutions
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {subEvents.map((sub) => (
-                  <div key={sub.id} className="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-200 flex items-center justify-between gap-3 text-xs">
-                    <span className="font-mono font-bold text-blue-800">{sub.minute}'</span>
-                    <div className="flex items-center gap-2 truncate">
-                      <span className="text-rose-600 font-bold truncate">OUT: {sub.playerOutName || sub.detail || 'Outgoing'}</span>
-                      <span>⇄</span>
-                      <span className="text-emerald-700 font-bold truncate">IN: {sub.playerInName || sub.playerName || 'Incoming'}</span>
+                  <div key={sub.id} className="p-3 rounded-xl bg-[#F5F7FA] border border-slate-200 flex items-center gap-3 text-xs">
+                    <span className="tabular-nums font-bold text-[#006B56] shrink-0">{formatEventMinute(sub)}</span>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-emerald-700 font-semibold shrink-0">IN</span>
+                        <span className="font-semibold text-[#111827] truncate">{sub.playerInName || '—'}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-rose-600 font-semibold shrink-0">OUT</span>
+                        <span className="text-[#64748B] truncate">{sub.playerOutName || '—'}</span>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -1126,57 +1120,93 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
           )}
 
           {activeEvents && activeEvents.length > 0 ? (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {activeEvents.map((ev) => {
                 const isExpanded = expandedEventId === ev.id;
+                const actor = getEventActorLabel(ev, teamNamesList);
+                const badgeLabel =
+                  ev.type === 'PENALTY_GOAL'
+                    ? 'Penalty'
+                    : ev.type === 'OWN_GOAL'
+                    ? 'Own Goal'
+                    : ev.type === 'DISALLOWED_GOAL'
+                    ? 'Disallowed'
+                    : ev.type === 'MISSED_PENALTY'
+                    ? 'Missed Pen'
+                    : ev.type === 'VAR_DECISION'
+                    ? 'VAR'
+                    : ev.type === 'GOAL'
+                    ? 'Goal'
+                    : ev.type === 'YELLOW_CARD'
+                    ? 'Yellow'
+                    : ev.type === 'RED_CARD'
+                    ? 'Red'
+                    : 'Sub';
+
+                const badgeClass =
+                  ev.type === 'GOAL' || ev.type === 'PENALTY_GOAL'
+                    ? 'bg-emerald-50 text-[#006B56] border-emerald-200'
+                    : ev.type === 'OWN_GOAL' || ev.type === 'RED_CARD' || ev.type === 'DISALLOWED_GOAL'
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : ev.type === 'YELLOW_CARD'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-slate-100 text-slate-700 border-slate-200';
+
                 return (
                   <div
                     key={ev.id}
                     onClick={() => setExpandedEventId(isExpanded ? null : ev.id)}
-                    className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+                    className={`p-3.5 rounded-xl border transition-colors cursor-pointer ${
                       isExpanded
-                        ? 'bg-emerald-50/50 border-[#009270] shadow-sm'
-                        : 'bg-slate-50 hover:bg-slate-100/80 border-slate-200'
+                        ? 'bg-emerald-50/40 border-[#008F72]'
+                        : 'bg-[#F5F7FA] hover:bg-slate-100/80 border-slate-200'
                     }`}
                   >
                     <div className="text-xs flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="font-mono font-black text-sm text-[#009270] bg-emerald-100/80 px-2 py-1 rounded-lg border border-emerald-200 shrink-0">
-                          {ev.minute}'
+                        <span className="tabular-nums font-bold text-xs text-[#006B56] bg-white px-2 py-1 rounded-lg border border-slate-200 shrink-0 min-w-[42px] text-center">
+                          {formatEventMinute(ev)}
                         </span>
                         <div className="min-w-0">
-                          <div className="font-extrabold text-sm text-slate-900 truncate">{ev.playerName}</div>
-                          <div className="text-slate-500 truncate">{ev.detail || 'Match Event'} · {ev.teamName}</div>
+                          <div className="font-bold text-sm text-[#111827] truncate">
+                            {actor}
+                          </div>
+                          <div className="text-[#64748B] truncate text-xs">
+                            {ev.teamName}
+                            {ev.assistPlayerName ? ` · Assist: ${ev.assistPlayerName}` : ''}
+                            {ev.type === 'SUBSTITUTION' && ev.playerInName && ev.playerOutName
+                              ? ` · On for ${ev.playerOutName}`
+                              : ev.detail && ev.type !== 'SUBSTITUTION' && ev.type !== 'YELLOW_CARD' && ev.type !== 'RED_CARD'
+                              ? ` · ${ev.detail}`
+                              : ''}
+                          </div>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-xs font-bold text-slate-700">
-                          {ev.type === 'GOAL' ? '⚽ Goal' : ev.type === 'YELLOW_CARD' ? '🟨 Card' : ev.type === 'RED_CARD' ? '🔴 Red Card' : '🔄 Sub'}
+                        <span className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold ${badgeClass}`}>
+                          {badgeLabel}
                         </span>
                         <ChevronRight className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
                       </div>
                     </div>
 
-                    {/* Expandable More Information on Tap (Feature 11) */}
                     {isExpanded && (
-                      <div className="mt-3 pt-3 border-t border-emerald-200/60 text-xs text-slate-700 space-y-2 animate-in fade-in">
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-white p-2.5 rounded-xl border border-emerald-200/50">
+                      <div className="mt-3 pt-3 border-t border-slate-200 text-xs text-slate-700 space-y-2">
+                        {ev.description && (
+                          <p className="text-xs text-slate-700 leading-relaxed">{ev.description}</p>
+                        )}
+                        <div className="grid grid-cols-2 gap-2 bg-white p-2.5 rounded-xl border border-slate-200">
                           <div>
-                            <span className="text-slate-400 block text-[10px] uppercase font-bold">Recorded Minute</span>
-                            <span className="font-mono font-bold text-slate-900">{ev.minute}' ({ev.minute <= 45 ? '1st Half' : '2nd Half'})</span>
+                            <span className="text-slate-400 block text-[10px] uppercase font-semibold">Minute</span>
+                            <span className="tabular-nums font-bold text-[#111827]">
+                              {formatEventMinute(ev)} ({ev.minute <= 45 ? '1st Half' : ev.minute <= 90 ? '2nd Half' : 'Extra Time'})
+                            </span>
                           </div>
                           <div>
-                            <span className="text-slate-400 block text-[10px] uppercase font-bold">Club</span>
-                            <span className="font-semibold text-slate-900">{ev.teamName}</span>
-                          </div>
-                          <div>
-                            <span className="text-slate-400 block text-[10px] uppercase font-bold">Telemetry Source</span>
-                            <span className="font-semibold text-[#009270]">Official Feed Verified</span>
+                            <span className="text-slate-400 block text-[10px] uppercase font-semibold">Team</span>
+                            <span className="font-semibold text-[#111827]">{ev.teamName}</span>
                           </div>
                         </div>
-                        <p className="text-[11px] text-slate-600 italic">
-                          Tap again to collapse match event details.
-                        </p>
                       </div>
                     )}
                   </div>
@@ -1184,8 +1214,8 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
               })}
             </div>
           ) : (
-            <div className="p-8 text-center text-xs text-slate-500">
-              No live goal events recorded for this fixture.
+            <div className="p-8 text-center text-xs text-[#64748B]">
+              No match events recorded in the provider feed for this fixture.
             </div>
           )}
         </div>
@@ -1228,28 +1258,103 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
 
           {activeLineups ? (
             lineupViewMode === 'PITCH' ? (
-              <FootballPitch
-                homePlayers={activeLineups.home.startingXI}
-                awayPlayers={activeLineups.away.startingXI}
-                homeTeamName={match.homeTeam.name}
-                awayTeamName={match.awayTeam.name}
-                onPlayerClick={(p) => setSelectedPlayerForModal(p)}
-              />
+              <div className="space-y-5">
+                <FootballPitch
+                  homePlayers={activeLineups.home.startingXI}
+                  awayPlayers={activeLineups.away.startingXI}
+                  homeFormation={activeLineups.home.formation}
+                  awayFormation={activeLineups.away.formation}
+                  homeCoach={activeLineups.home.coach}
+                  awayCoach={activeLineups.away.coach}
+                  homeTeamName={match.homeTeam.shortName || match.homeTeam.name}
+                  awayTeamName={match.awayTeam.shortName || match.awayTeam.name}
+                  onPlayerClick={(p) => {
+                    const isHome = activeLineups.home.startingXI.some(
+                      (hp: any) => hp.playerId === p.playerId
+                    );
+                    setSelectedPlayerForModal({
+                      player: p,
+                      teamName: isHome ? match.homeTeam.name : match.awayTeam.name,
+                    });
+                  }}
+                />
+
+                {/* Substitutes below pitch view */}
+                {(activeLineups.home.bench.length > 0 || activeLineups.away.bench.length > 0) && (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    {activeLineups.home.bench.length > 0 && (
+                      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                        <div className="text-xs font-bold text-[#111827] uppercase tracking-wider">
+                          {match.homeTeam.shortName} Substitutes
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {activeLineups.home.bench.map((player: any) => (
+                            <PlayerCard
+                              key={`phb-${player.playerId}`}
+                              player={player}
+                              teamName={match.homeTeam.shortName}
+                              isStartingXI={false}
+                              onCompare={(pid) => setPlayerCompareIds([pid, ''])}
+                              onViewProfile={() =>
+                                setSelectedPlayerForModal({ player, teamName: match.homeTeam.name })
+                              }
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {activeLineups.away.bench.length > 0 && (
+                      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                        <div className="text-xs font-bold text-[#111827] uppercase tracking-wider">
+                          {match.awayTeam.shortName} Substitutes
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {activeLineups.away.bench.map((player: any) => (
+                            <PlayerCard
+                              key={`pab-${player.playerId}`}
+                              player={player}
+                              teamName={match.awayTeam.shortName}
+                              isStartingXI={false}
+                              onCompare={(pid) => setPlayerCompareIds([pid, ''])}
+                              onViewProfile={() =>
+                                setSelectedPlayerForModal({ player, teamName: match.awayTeam.name })
+                              }
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 {/* Home Lineup */}
-                <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-xs">
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-xs">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <ClubCrest teamId={match.homeTeam.id} name={match.homeTeam.name} code={match.homeTeam.code} crestUrl={match.homeTeam.crestUrl} size="sm" />
-                      <div>
-                        <div className="font-black text-sm text-slate-900">{match.homeTeam.name}</div>
-                        <div className="text-xs text-slate-500 font-mono">Formation: {activeLineups.home.formation} · Coach: {activeLineups.home.coach}</div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-[#111827] truncate">{match.homeTeam.name}</div>
+                        {(activeLineups.home.formation || activeLineups.home.coach) && (
+                          <div className="text-xs text-[#64748B] tabular-nums">
+                            {[
+                              activeLineups.home.formation && activeLineups.home.formation !== '—'
+                                ? `Formation: ${activeLineups.home.formation}`
+                                : null,
+                              activeLineups.home.coach && !/^(manager|head coach)$/i.test(activeLineups.home.coach)
+                                ? `Coach: ${activeLineups.home.coach}`
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {activeLineups.home.startingXI.map((player: any) => (
                       <PlayerCard
                         key={`h-${player.playerId}`}
@@ -1257,7 +1362,9 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
                         teamName={match.homeTeam.shortName}
                         isStartingXI={true}
                         onCompare={(pid) => setPlayerCompareIds([pid, ''])}
-                        onViewProfile={() => setSelectedPlayerForModal(player)}
+                        onViewProfile={() =>
+                          setSelectedPlayerForModal({ player, teamName: match.homeTeam.name })
+                        }
                       />
                     ))}
                   </div>
@@ -1265,7 +1372,7 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
                   {/* Substitutes */}
                   {activeLineups.home.bench.length > 0 && (
                     <div className="pt-4 border-t border-slate-100 space-y-2">
-                      <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Substitutes</div>
+                      <div className="text-xs font-bold text-[#64748B] uppercase tracking-wider">Substitutes</div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {activeLineups.home.bench.map((player: any) => (
                           <PlayerCard
@@ -1274,7 +1381,9 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
                             teamName={match.homeTeam.shortName}
                             isStartingXI={false}
                             onCompare={(pid) => setPlayerCompareIds([pid, ''])}
-                            onViewProfile={() => setSelectedPlayerForModal(player)}
+                            onViewProfile={() =>
+                              setSelectedPlayerForModal({ player, teamName: match.homeTeam.name })
+                            }
                           />
                         ))}
                       </div>
@@ -1283,18 +1392,31 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
                 </div>
 
                 {/* Away Lineup */}
-                <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 shadow-xs">
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-xs">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <ClubCrest teamId={match.awayTeam.id} name={match.awayTeam.name} code={match.awayTeam.code} crestUrl={match.awayTeam.crestUrl} size="sm" />
-                      <div>
-                        <div className="font-black text-sm text-slate-900">{match.awayTeam.name}</div>
-                        <div className="text-xs text-slate-500 font-mono">Formation: {activeLineups.away.formation} · Coach: {activeLineups.away.coach}</div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-[#111827] truncate">{match.awayTeam.name}</div>
+                        {(activeLineups.away.formation || activeLineups.away.coach) && (
+                          <div className="text-xs text-[#64748B] tabular-nums">
+                            {[
+                              activeLineups.away.formation && activeLineups.away.formation !== '—'
+                                ? `Formation: ${activeLineups.away.formation}`
+                                : null,
+                              activeLineups.away.coach && !/^(manager|head coach)$/i.test(activeLineups.away.coach)
+                                ? `Coach: ${activeLineups.away.coach}`
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {activeLineups.away.startingXI.map((player: any) => (
                       <PlayerCard
                         key={`a-${player.playerId}`}
@@ -1302,7 +1424,9 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
                         teamName={match.awayTeam.shortName}
                         isStartingXI={true}
                         onCompare={(pid) => setPlayerCompareIds([pid, ''])}
-                        onViewProfile={() => setSelectedPlayerForModal(player)}
+                        onViewProfile={() =>
+                          setSelectedPlayerForModal({ player, teamName: match.awayTeam.name })
+                        }
                       />
                     ))}
                   </div>
@@ -1310,7 +1434,7 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
                   {/* Substitutes */}
                   {activeLineups.away.bench.length > 0 && (
                     <div className="pt-4 border-t border-slate-100 space-y-2">
-                      <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Substitutes</div>
+                      <div className="text-xs font-bold text-[#64748B] uppercase tracking-wider">Substitutes</div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {activeLineups.away.bench.map((player: any) => (
                           <PlayerCard
@@ -1319,7 +1443,9 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
                             teamName={match.awayTeam.shortName}
                             isStartingXI={false}
                             onCompare={(pid) => setPlayerCompareIds([pid, ''])}
-                            onViewProfile={() => setSelectedPlayerForModal(player)}
+                            onViewProfile={() =>
+                              setSelectedPlayerForModal({ player, teamName: match.awayTeam.name })
+                            }
                           />
                         ))}
                       </div>
@@ -1378,50 +1504,55 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
                         {match.homeTeam.name}
                       </span>
                     </div>
-                    <span className="font-mono text-xs font-black px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-900">
-                      {goalEvents.filter((g) => g.isHomeTeam || g.teamId === match.homeTeam.id).length} {goalEvents.filter((g) => g.isHomeTeam || g.teamId === match.homeTeam.id).length === 1 ? 'Goal' : 'Goals'}
+                    <span className="tabular-nums text-xs font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-[#111827]">
+                      {goalEvents.filter(isGoalForHome).length} {goalEvents.filter(isGoalForHome).length === 1 ? 'Goal' : 'Goals'}
                     </span>
                   </div>
 
                   <div className="space-y-2">
-                    {goalEvents.filter((g) => g.isHomeTeam || g.teamId === match.homeTeam.id).length > 0 ? (
+                    {goalEvents.filter(isGoalForHome).length > 0 ? (
                       goalEvents
-                        .filter((g) => g.isHomeTeam || g.teamId === match.homeTeam.id)
-                        .map((g, idx) => (
-                          <div
-                            key={`hg-${idx}-${g.playerName}`}
-                            onClick={() => {
-                              if (g.playerId) {
-                                navigateTo('player-detail', { playerId: g.playerId });
-                              }
-                            }}
-                            className={`p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-3 shadow-2xs hover:border-[#009270] transition-all ${
-                              g.playerId ? 'cursor-pointer hover:shadow-xs' : ''
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <PlayerAvatar
-                                id={g.playerId}
-                                name={g.playerName}
-                                size="sm"
-                              />
-                              <div className="min-w-0">
-                                <div className="text-xs font-black text-slate-900 truncate hover:text-[#009270]">
-                                  {g.playerName}
-                                </div>
-                                <div className="text-[10px] text-slate-500 flex items-center gap-1 font-mono">
-                                  <span>{g.type === 'PENALTY_GOAL' ? '🎯 Penalty' : '⚽ Goal'}</span>
-                                  {g.detail && <span className="truncate">· {g.detail}</span>}
+                        .filter(isGoalForHome)
+                        .map((g, idx) => {
+                          const actor = getEventActorLabel(g, teamNamesList);
+                          return (
+                            <div
+                              key={`hg-${g.id || idx}`}
+                              onClick={() => {
+                                if (g.playerId) {
+                                  navigateTo('player-detail', { playerId: g.playerId });
+                                }
+                              }}
+                              className={`p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-3 hover:border-[#008F72] transition-colors ${
+                                g.playerId ? 'cursor-pointer' : ''
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <PlayerAvatar id={g.playerId} name={actor} size="sm" rounded="full" />
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold text-[#111827] truncate">
+                                    {actor}
+                                    {formatGoalTag(g)}
+                                  </div>
+                                  <div className="text-[11px] text-[#64748B] truncate">
+                                    {g.type === 'PENALTY_GOAL'
+                                      ? 'Penalty'
+                                      : g.type === 'OWN_GOAL'
+                                      ? 'Own Goal'
+                                      : g.assistPlayerName
+                                      ? `Assist: ${g.assistPlayerName}`
+                                      : g.detail || 'Goal'}
+                                  </div>
                                 </div>
                               </div>
+                              <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[#006B56] tabular-nums text-xs font-bold shrink-0">
+                                {formatEventMinute(g)}
+                              </span>
                             </div>
-                            <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[#009270] font-mono text-xs font-bold border border-emerald-200 shrink-0">
-                              {g.minute}'
-                            </span>
-                          </div>
-                        ))
+                          );
+                        })
                     ) : (
-                      <div className="py-4 text-center text-xs text-slate-400 italic">
+                      <div className="py-4 text-center text-xs text-slate-400">
                         No goals scored by {match.homeTeam.shortName}
                       </div>
                     )}
@@ -1429,7 +1560,7 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
                 </div>
 
                 {/* Away Team Goals & Scorers */}
-                <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-3">
+                <div className="p-4 rounded-2xl bg-[#F5F7FA] border border-slate-200 space-y-3">
                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
                     <div className="flex items-center gap-2 min-w-0">
                       <ClubCrest
@@ -1440,54 +1571,59 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
                         crestUrl={match.awayTeam.crestUrl}
                         size="xs"
                       />
-                      <span className="text-xs font-black text-slate-900 truncate">
+                      <span className="text-xs font-bold text-[#111827] truncate">
                         {match.awayTeam.name}
                       </span>
                     </div>
-                    <span className="font-mono text-xs font-black px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-900">
-                      {goalEvents.filter((g) => !g.isHomeTeam && g.teamId !== match.homeTeam.id).length} {goalEvents.filter((g) => !g.isHomeTeam && g.teamId !== match.homeTeam.id).length === 1 ? 'Goal' : 'Goals'}
+                    <span className="tabular-nums text-xs font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-[#111827]">
+                      {goalEvents.filter((g) => !isGoalForHome(g)).length} {goalEvents.filter((g) => !isGoalForHome(g)).length === 1 ? 'Goal' : 'Goals'}
                     </span>
                   </div>
 
                   <div className="space-y-2">
-                    {goalEvents.filter((g) => !g.isHomeTeam && g.teamId !== match.homeTeam.id).length > 0 ? (
+                    {goalEvents.filter((g) => !isGoalForHome(g)).length > 0 ? (
                       goalEvents
-                        .filter((g) => !g.isHomeTeam && g.teamId !== match.homeTeam.id)
-                        .map((g, idx) => (
-                          <div
-                            key={`ag-${idx}-${g.playerName}`}
-                            onClick={() => {
-                              if (g.playerId) {
-                                navigateTo('player-detail', { playerId: g.playerId });
-                              }
-                            }}
-                            className={`p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-3 shadow-2xs hover:border-[#009270] transition-all ${
-                              g.playerId ? 'cursor-pointer hover:shadow-xs' : ''
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <PlayerAvatar
-                                id={g.playerId}
-                                name={g.playerName}
-                                size="sm"
-                              />
-                              <div className="min-w-0">
-                                <div className="text-xs font-black text-slate-900 truncate hover:text-[#009270]">
-                                  {g.playerName}
-                                </div>
-                                <div className="text-[10px] text-slate-500 flex items-center gap-1 font-mono">
-                                  <span>{g.type === 'PENALTY_GOAL' ? '🎯 Penalty' : '⚽ Goal'}</span>
-                                  {g.detail && <span className="truncate">· {g.detail}</span>}
+                        .filter((g) => !isGoalForHome(g))
+                        .map((g, idx) => {
+                          const actor = getEventActorLabel(g, teamNamesList);
+                          return (
+                            <div
+                              key={`ag-${g.id || idx}`}
+                              onClick={() => {
+                                if (g.playerId) {
+                                  navigateTo('player-detail', { playerId: g.playerId });
+                                }
+                              }}
+                              className={`p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-3 hover:border-[#008F72] transition-colors ${
+                                g.playerId ? 'cursor-pointer' : ''
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <PlayerAvatar id={g.playerId} name={actor} size="sm" rounded="full" />
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold text-[#111827] truncate">
+                                    {actor}
+                                    {formatGoalTag(g)}
+                                  </div>
+                                  <div className="text-[11px] text-[#64748B] truncate">
+                                    {g.type === 'PENALTY_GOAL'
+                                      ? 'Penalty'
+                                      : g.type === 'OWN_GOAL'
+                                      ? 'Own Goal'
+                                      : g.assistPlayerName
+                                      ? `Assist: ${g.assistPlayerName}`
+                                      : g.detail || 'Goal'}
+                                  </div>
                                 </div>
                               </div>
+                              <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[#006B56] tabular-nums text-xs font-bold shrink-0">
+                                {formatEventMinute(g)}
+                              </span>
                             </div>
-                            <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[#009270] font-mono text-xs font-bold border border-emerald-200 shrink-0">
-                              {g.minute}'
-                            </span>
-                          </div>
-                        ))
+                          );
+                        })
                     ) : (
-                      <div className="py-4 text-center text-xs text-slate-400 italic">
+                      <div className="py-4 text-center text-xs text-slate-400">
                         No goals scored by {match.awayTeam.shortName}
                       </div>
                     )}
@@ -1508,14 +1644,11 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
           </div>
 
           {/* Full Match Statistics Matrix */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider font-display">
+              <h3 className="text-sm font-bold text-[#111827] uppercase tracking-wider">
                 Team Performance Statistics
               </h3>
-              <span className="text-[11px] text-[#00745A] bg-emerald-50 px-2 py-0.5 rounded font-bold">
-                Verified Provider Data
-              </span>
             </div>
             {activeStats ? (
               <div className="space-y-1">
@@ -1559,7 +1692,8 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
       {/* ========================================================================= */}
       {/* Player Modal */}
       <PlayerModal
-        player={selectedPlayerForModal}
+        player={selectedPlayerForModal?.player || null}
+        teamName={selectedPlayerForModal?.teamName}
         isOpen={Boolean(selectedPlayerForModal)}
         onClose={() => setSelectedPlayerForModal(null)}
         onCompare={(pid) => setPlayerCompareIds([pid, ''])}

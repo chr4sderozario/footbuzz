@@ -98,6 +98,7 @@ export type EventType =
   | 'GOAL'
   | 'OWN_GOAL'
   | 'PENALTY_GOAL'
+  | 'DISALLOWED_GOAL'
   | 'MISSED_PENALTY'
   | 'YELLOW_CARD'
   | 'RED_CARD'
@@ -117,10 +118,11 @@ export interface MatchEvent {
   id: string;
   minute: number;
   addedTime?: number;
+  clockDisplay?: string;
   type: EventType;
   teamId: string;
   teamName: string;
-  playerId: string;
+  playerId?: string;
   playerName: string;
   assistPlayerId?: string;
   assistPlayerName?: string;
@@ -129,24 +131,52 @@ export interface MatchEvent {
   playerOutId?: string;
   playerOutName?: string;
   detail?: string;
+  description?: string;
   isHomeTeam: boolean;
+  isPenalty?: boolean;
+  isOwnGoal?: boolean;
+  isDisallowed?: boolean;
+  isVar?: boolean;
+  sourceVerified?: boolean;
+}
+
+export interface PlayerMatchStats {
+  goals: number;
+  assists: number;
+  shots: number;
+  shotsOnTarget: number;
+  saves?: number;
+  foulsCommitted: number;
+  foulsSuffered: number;
+  yellowCards: number;
+  redCards: number;
+  ownGoals: number;
+  goalsConceded?: number;
 }
 
 export interface LineupPlayer {
   playerId: string;
+  providerPlayerId?: string;
   name: string;
+  shortName?: string;
   number: number;
+  shirtNumber?: number;
   position: 'GK' | 'DF' | 'MF' | 'FW' | string;
   role?: string;
+  formationPlace?: number;
+  photoUrl?: string;
   gridPos?: { x: number; y: number }; // 0 to 100 percentage coordinates
   isCaptain?: boolean;
   rating?: number;
   isSubstituted?: boolean;
+  subbedIn?: boolean;
+  subbedOut?: boolean;
   subMinute?: number;
   goals?: number;
   assists?: number;
   yellowCards?: number;
   redCards?: number;
+  matchStats?: PlayerMatchStats;
   [key: string]: any;
 }
 

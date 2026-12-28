@@ -12,7 +12,6 @@ import {
   RefreshCw,
   ChevronRight,
   ChevronDown,
-  Crown,
   Eye,
   EyeOff,
 } from 'lucide-react';
@@ -21,9 +20,7 @@ import { footballApi } from '../../services/footballApi';
 import { MatchCard } from '../matches/MatchCard';
 import { CompetitionBadge } from '../common/CompetitionBadge';
 import { CategoryFilterBar } from '../common/CategoryFilterBar';
-import { AdSlot } from '../common/AdSlot';
 import { PWAInstallButton } from '../common/PWAInstallButton';
-import { SubscriptionPlansModal } from '../common/SubscriptionPlansModal';
 import { LightningFootyNewsBanner } from '../news/LightningFootyNewsBanner';
 import type { Match, FootballNewsItem, GlobalGenderFilter } from '../../types/football';
 import {
@@ -54,7 +51,6 @@ export const HomePage: React.FC = () => {
     setSpoilerFree,
     followedTeamIds,
     followedMatchIds,
-    isAdFree,
   } = useApp();
 
   const [matches, setMatches] = useState<Match[]>(() => footballApi.getAllMatches());
@@ -64,7 +60,6 @@ export const HomePage: React.FC = () => {
   const [moreExpanded, setMoreExpanded] = useState(false);
   const [news, setNews] = useState<FootballNewsItem[]>([]);
   const [newsLoading, setNewsLoading] = useState(true);
-  const [subModalOpen, setSubModalOpen] = useState(false);
 
   useEffect(() => {
     const unsubscribe = footballApi.subscribe(() => {
@@ -289,8 +284,6 @@ export const HomePage: React.FC = () => {
         )}
       </section>
 
-      <AdSlot placement="HOME_BELOW_FIXTURES" />
-
       {/* 2. COMPACT NON-AUTOPLAYING 3-HEADLINE NEWS STRIP */}
       <LightningFootyNewsBanner articles={headlineStripArticles} />
 
@@ -348,8 +341,6 @@ export const HomePage: React.FC = () => {
               </div>
             )}
           </section>
-
-          <AdSlot placement="HOME_BETWEEN_SECTIONS" />
         </div>
 
         <aside className="lg:col-span-4 space-y-5">
@@ -387,25 +378,6 @@ export const HomePage: React.FC = () => {
             </div>
           </section>
 
-          <section className="bg-[#0B1210] text-white rounded-2xl p-5 space-y-3 border border-[#1E2E28]">
-            <div className="flex items-center gap-2">
-              <Crown className="w-4 h-4 text-[#F5A524]" />
-              <h2 className="text-base font-extrabold">FootBuzz Plus</h2>
-            </div>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Ad-free reading across FootBuzz with verified membership. Checkout is currently optional and disabled while in preview.
-            </p>
-            <button
-              type="button"
-              onClick={() => setSubModalOpen(true)}
-              className="w-full min-h-[44px] py-2 rounded-lg bg-[#F5A524] hover:bg-amber-400 text-[#0B1210] text-sm font-bold cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              {isAdFree ? 'Manage Membership' : 'Learn More'}
-            </button>
-          </section>
-
-          <AdSlot placement="SIDEBAR_DESKTOP" />
-
           <section className="bg-white dark:bg-[#0B1210] rounded-2xl border border-slate-200 dark:border-[#1E2E28] p-4 space-y-2">
             <div className="text-xs font-bold uppercase tracking-wider text-[#009270]">
               The Human Behind FootBuzz
@@ -426,8 +398,6 @@ export const HomePage: React.FC = () => {
           <PWAInstallButton variant="banner" />
         </aside>
       </div>
-
-      <SubscriptionPlansModal isOpen={subModalOpen} onClose={() => setSubModalOpen(false)} />
     </div>
   );
 };

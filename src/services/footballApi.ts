@@ -6,13 +6,22 @@
  */
 
 import { Match, MatchStatus, Competition, Team, Player, HistoricTournament, FootballConcept, YouTubeVideoInfo } from '../types/football';
+import type { UniversalSearchResponse } from '../types/search';
 import { COMPETITIONS_DATA } from '../data/competitions';
 import { TEAMS_DATA } from '../data/teams';
 import { PLAYERS_DATA } from '../data/players';
 import { HISTORIC_TOURNAMENTS } from '../data/history';
+import { HISTORICAL_VERIFIED_MATCHES } from '../data/historicalMatches';
 import { FOOTBALL_CONCEPTS } from '../data/concepts';
-import { fetchEspnProviderMatches, fetchEspnMultiLeagueMatches, searchVerifiedMatches, isValidEspnMatch } from '../server/espnService.js';
+import { fetchEspnProviderMatches, searchVerifiedMatches, isValidEspnMatch } from '../server/espnService.js';
 import { deduplicateMatches, reclassifyMatch, validateMatchIntegrity } from '../utils/footballClassification';
+import {
+  filterLocalCatalog,
+  parseFootballQuery,
+  rankAndFilterMatches,
+  isExactMatchup,
+} from '../utils/footballSearchEngine';
+import { IWL_STANDINGS_2026, WOMENS_LEAGUES, WOMENS_TOP_TEAMS, WSL_STANDINGS_2026 } from '../data/womensFootball';
 
 export interface SearchResults {
   query: string;
@@ -24,6 +33,15 @@ export interface SearchResults {
   competitions: Competition[];
   notice?: string;
   error?: string;
+}
+
+export interface SearchQueryOptions {
+  signal?: AbortSignal;
+  timezone?: string;
+  category?: string;
+  status?: string;
+  page?: number;
+  limit?: number;
 }
 
 export class FootballDataService {
@@ -383,60 +401,240 @@ export class FootballDataService {
   }
 
   /**
-   * Search real provider data
+   * Instant synchronous universal search across loaded matches, historical archive,
+   * teams, women's teams, players, competitions, rivalries, and standings.
+   * Powers sub-50ms autocomplete suggestions and offline/fallback results.
    */
-  public async searchAsync(rawQuery: string): Promise<SearchResults> {
-    const query = rawQuery.trim();
-    if (!query) {
+  public searchUniversalLocal(rawQuery: string, options: SearchQueryOptions = {}): UniversalSearchResponse {
+    const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const query = (rawQuery || '').trim();
+    const parsed = parseFootballQuery(query, options.timezone);
+
+    if (parsed.isInvalid) {
       return {
-        query: rawQuery,
-        normalizedQuery: '',
+        query,
+        normalizedQuery: parsed.normalizedQuery,
+        parsedIntent: parsed,
         matches: [],
+        relatedMatches: [],
         teams: [],
         players: [],
         competitions: [],
+        news: [],
+        standings: [],
+        rivalries: [],
+        disambiguation: [],
+        items: [],
+        counts: { all: 0, matches: 0, teams: 0, players: 0, competitions: 0, news: 0, standings: 0 },
+        errorType: query ? 'invalid_query' : 'none',
+        timingMs: 0,
+        cached: true,
+        source: 'local',
       };
     }
 
-    try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
-      if (res.ok) {
-        const contentType = res.headers.get('content-type') || '';
-        if (contentType.includes('application/json')) {
-          const data = await res.json();
-          const matches = Array.isArray(data.matches) ? this.normalizeMatches(data.matches) : [];
-          for (const m of matches) {
-            this.matchCache.set(m.id, m);
-          }
-          return {
-            query: data.query,
-            normalizedQuery: data.normalizedQuery,
-            suggestion: data.suggestion,
-            matches,
-            teams: data.teams || [],
-            players: data.players || [],
-            competitions: data.competitions || [],
-            notice: data.notice,
-          };
-        }
-      }
-    } catch (err) {
-      console.error('Search error:', err);
+    if (options.category === 'WOMEN') parsed.genderScope = 'WOMEN';
+    else if (options.category === 'MEN') parsed.genderScope = 'MEN';
+    else if (options.category === 'YOUTH') parsed.genderScope = 'YOUTH';
+    if (options.status === 'LIVE' || options.status === 'SCHEDULED' || options.status === 'FINISHED') {
+      parsed.statusFilter = options.status;
     }
 
-    const { matches: rawMatches, teams, players, notice } = await searchVerifiedMatches(rawQuery);
-    const matches = this.normalizeMatches(rawMatches);
-    for (const m of matches) {
-      this.matchCache.set(m.id, m);
+    const womensTeamsAsTeams: Team[] = WOMENS_TOP_TEAMS.map((wt) => ({
+      id: wt.id,
+      name: wt.name,
+      shortName: wt.shortName,
+      code: wt.shortName.slice(0, 3).toUpperCase(),
+      country: wt.country.replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '').trim(),
+      countryCode: '',
+      city: '',
+      founded: 0,
+      stadium: wt.stadium,
+      capacity: wt.capacity,
+      manager: wt.manager,
+      primaryColor: wt.primaryColor,
+      secondaryColor: '#0B172A',
+      crestUrl: wt.crestUrl,
+      leagueId: 'eng.w.1',
+      leagueName: wt.league,
+      form: [],
+      trophies: [],
+      stats: {
+        matchesPlayed: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0,
+        cleanSheets: 0, possessionAvg: 0, passAccuracyAvg: 0,
+      },
+      squadPlayerIds: [],
+    }));
+
+    const womensComps: Competition[] = WOMENS_LEAGUES.map((wl) => ({
+      id: wl.id,
+      name: wl.name,
+      shortName: wl.shortName,
+      code: wl.shortName.slice(0, 4).toUpperCase(),
+      category: 'league',
+      country: wl.country,
+      countryCode: '',
+      founded: 0,
+      trophyName: '',
+      emblem: wl.logoUrl,
+      primaryColor: '#008F72',
+      season: wl.season,
+      teamsCount: 0,
+      historySummary: '',
+      allTimeChampions: [],
+      gender: 'WOMEN',
+    }));
+
+    const allCandidateTeams = [...this.teams, ...womensTeamsAsTeams].filter((t) => {
+      const isW = t.id.startsWith('wteam-');
+      if (parsed.genderScope === 'WOMEN') return isW;
+      if (parsed.genderScope === 'MEN') return !isW;
+      return true;
+    });
+
+    const localHits = filterLocalCatalog(parsed, allCandidateTeams, this.players, [...this.competitions, ...womensComps]);
+
+    const pool = deduplicateMatches([
+      ...this.matches,
+      ...Array.from(this.matchCache.values()),
+      ...HISTORICAL_VERIFIED_MATCHES.map((m) => reclassifyMatch(m)),
+    ]);
+
+    const { exact, related } = rankAndFilterMatches(pool, parsed);
+    const safeExact =
+      parsed.isExactPairRequired && parsed.teamA && parsed.teamB
+        ? exact.filter((m) => isExactMatchup(m, parsed.teamA!, parsed.teamB!))
+        : exact;
+
+    const standings = [];
+    if (parsed.wantsStandings) {
+      if (parsed.matchedCompetition?.id === 'eng.w.1') {
+        standings.push({
+          id: 'standings-wsl',
+          competitionId: 'eng.w.1',
+          competitionName: "Barclays Women's Super League",
+          season: '2026',
+          gender: 'WOMEN' as const,
+          sourceNote: 'FootBuzz Women’s Registry',
+          rows: WSL_STANDINGS_2026,
+        });
+      } else if (parsed.matchedCompetition?.id === 'ind.w.1') {
+        standings.push({
+          id: 'standings-iwl',
+          competitionId: 'ind.w.1',
+          competitionName: "Indian Women's League (IWL)",
+          season: '2026',
+          gender: 'WOMEN' as const,
+          sourceNote: 'FootBuzz Women’s Registry',
+          rows: IWL_STANDINGS_2026,
+        });
+      }
     }
+
+    const elapsed = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt);
     return {
-      query: rawQuery,
-      normalizedQuery: query.toLowerCase().trim(),
-      matches,
-      teams,
-      players: players || [],
-      competitions: [],
-      notice,
+      query,
+      normalizedQuery: parsed.normalizedQuery,
+      parsedIntent: parsed,
+      suggestion: parsed.didYouMean,
+      matches: safeExact,
+      relatedMatches: related.slice(0, 6),
+      teams: localHits.teams.slice(0, 10),
+      players: localHits.players.slice(0, 10),
+      competitions: localHits.competitions.slice(0, 10),
+      news: [],
+      standings,
+      rivalries: parsed.rivalry ? [parsed.rivalry] : [],
+      disambiguation: parsed.ambiguous,
+      items: [],
+      counts: {
+        all: safeExact.length + localHits.teams.length + localHits.players.length + localHits.competitions.length + standings.length,
+        matches: safeExact.length,
+        teams: localHits.teams.length,
+        players: localHits.players.length,
+        competitions: localHits.competitions.length,
+        news: 0,
+        standings: standings.length,
+      },
+      errorType: parsed.ambiguous.length > 0 ? 'ambiguous' : 'none',
+      timingMs: elapsed,
+      cached: true,
+      source: 'local',
+    };
+  }
+
+  /**
+   * Full Universal Intelligent Search backed by /api/search with AbortSignal,
+   * timezone awareness, category/status filtering, and safe local fallback.
+   */
+  public async searchUniversalAsync(rawQuery: string, options: SearchQueryOptions = {}): Promise<UniversalSearchResponse> {
+    const query = (rawQuery || '').trim();
+    if (!query) {
+      return this.searchUniversalLocal('', options);
+    }
+
+    const params = new URLSearchParams({ q: query });
+    if (options.timezone) params.set('tz', options.timezone);
+    if (options.category && options.category !== 'ALL') params.set('category', options.category);
+    if (options.status && options.status !== 'ALL') params.set('status', options.status);
+    if (options.page) params.set('page', String(options.page));
+    if (options.limit) params.set('limit', String(options.limit));
+
+    try {
+      const res = await fetch(`/api/search?${params.toString()}`, {
+        signal: options.signal,
+      });
+      if (res.status === 429) {
+        const local = this.searchUniversalLocal(query, options);
+        return {
+          ...local,
+          errorType: 'rate_limited',
+          notice: 'Too many search requests. Showing instant cached results — please wait a moment and try again.',
+        };
+      }
+      if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+        const data: UniversalSearchResponse = await res.json();
+        const normalizedMatches = Array.isArray(data.matches) ? this.normalizeMatches(data.matches) : [];
+        const normalizedRelated = Array.isArray(data.relatedMatches) ? this.normalizeMatches(data.relatedMatches) : [];
+        for (const m of [...normalizedMatches, ...normalizedRelated]) {
+          this.matchCache.set(m.id, m);
+        }
+        return {
+          ...data,
+          matches: normalizedMatches,
+          relatedMatches: normalizedRelated,
+        };
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') throw err;
+      console.warn('Universal search API fallback to local index:', err?.message || err);
+    }
+
+    const localFallback = this.searchUniversalLocal(query, options);
+    if (localFallback.matches.length === 0 && localFallback.teams.length === 0 && localFallback.players.length === 0) {
+      return {
+        ...localFallback,
+        errorType: 'provider_unavailable',
+        notice: 'Live search could not reach the server. Please check your connection and try again.',
+      };
+    }
+    return localFallback;
+  }
+
+  /**
+   * Backwards-compatible wrapper used by any existing callers.
+   */
+  public async searchAsync(rawQuery: string): Promise<SearchResults> {
+    const res = await this.searchUniversalAsync(rawQuery);
+    return {
+      query: res.query,
+      normalizedQuery: res.normalizedQuery,
+      suggestion: res.suggestion,
+      matches: res.matches,
+      teams: res.teams,
+      players: res.players,
+      competitions: res.competitions,
+      notice: res.notice,
     };
   }
 

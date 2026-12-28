@@ -13,7 +13,8 @@ import { fileURLToPath } from 'url';
 import 'dotenv/config';
 import { Match } from './src/types/football.js';
 import { searchRealMatchVideos } from './src/server/youtubeService.js';
-import { isValidEspnMatch, searchVerifiedMatches, fetchEspnEventSummary } from './src/server/espnService.js';
+import { isValidEspnMatch, fetchEspnEventSummary } from './src/server/espnService.js';
+import { runUniversalSearch } from './src/server/universalSearchService.js';
 import { fetchRealProviderMatches, fetchRealMatchSummary } from './src/server/apiHandler.js';
 import { OFFICIAL_PROVIDER_COMPETITIONS } from './src/services/espnCompetitionService.js';
 import { fetchVerifiedFootballNews } from './src/server/newsService.js';
@@ -238,21 +239,36 @@ app.get('/api/youtube/match-videos', async (req: Request, res: Response) => {
  */
 app.get('/api/search', async (req: Request, res: Response) => {
   const rawQuery = (req.query.q as string) || '';
+  const timezone = (req.query.tz as string) || undefined;
+  const category = (req.query.category as string) || undefined;
+  const status = (req.query.status as string) || undefined;
+  const page = req.query.page ? Number(req.query.page) : 1;
+  const limit = req.query.limit ? Number(req.query.limit) : 24;
 
   try {
-    const { matches, teams, players, notice } = await searchVerifiedMatches(rawQuery);
-
+    const result = await runUniversalSearch(rawQuery, { timezone, category, status, page, limit });
     res.json({
-      query: rawQuery,
-      normalizedQuery: rawQuery.toLowerCase().trim(),
-      matches,
-      teams,
-      players: players || [],
-      notice,
+      ...result,
       status: 'SUCCESS',
     });
   } catch (err) {
-    res.status(500).json({ error: 'Search failed', matches: [], teams: [], players: [] });
+    res.status(500).json({
+      error: 'Search failed',
+      query: rawQuery,
+      normalizedQuery: rawQuery.toLowerCase().trim(),
+      matches: [],
+      relatedMatches: [],
+      teams: [],
+      players: [],
+      competitions: [],
+      news: [],
+      standings: [],
+      rivalries: [],
+      disambiguation: [],
+      items: [],
+      counts: { all: 0, matches: 0, teams: 0, players: 0, competitions: 0, news: 0, standings: 0 },
+      errorType: 'provider_unavailable',
+    });
   }
 });
 
@@ -326,25 +342,21 @@ app.get('/api/news', async (_req: Request, res: Response) => {
  */
 app.get('/api/debug', async (_req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  if (isProd) {
+    return res.json({
+      status: 'ok',
+      timestamp: new Date().toISOString(),
+    });
+  }
   const todayStr = new Date().toISOString().split('T')[0];
   const liveMatches = await fetchRealProviderMatches(todayStr);
   const sampleMatch = liveMatches[0] || null;
 
-  res.json({
-    environment: isProd ? 'Production (Node/Vercel Server)' : 'AI Studio Development Environment',
-    buildCommit: process.env.VERCEL_GIT_COMMIT_SHA || 'latest-main-commit',
-    deploymentId: process.env.VERCEL_DEPLOYMENT_ID || 'local-preview',
-    apiProvider: 'ESPN Global Football API',
-    apiEndpoint: `https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${todayStr.replace(/-/g, '')}`,
+  return res.json({
+    status: 'ok',
     totalDiscoverableCompetitions: OFFICIAL_PROVIDER_COMPETITIONS.length,
-    sampleCompetitionSlug: 'ind.1 (Indian Super League)',
     totalLiveProviderMatches: liveMatches.length,
-    sampleFixtureId: sampleMatch ? sampleMatch.id : 'espn-none',
-    sampleHomeTeamId: sampleMatch ? sampleMatch.homeTeam.id : 'team-none',
-    sampleAwayTeamId: sampleMatch ? sampleMatch.awayTeam.id : 'team-none',
     sampleStatus: sampleMatch ? sampleMatch.status : 'SCHEDULED',
-    dataSource: 'Real ESPN Global Football Feed (Zero Fake Data)',
-    cacheStatus: 'NO-CACHE / DIRECT LIVE REFRESH',
     timestamp: new Date().toISOString(),
   });
 });

@@ -1,24 +1,14 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * FootBuzz Interactive Player Card Component
- * Supports 3D flip, expand preview, real provider statistics, and Compare action.
+ * FootBuzz Compact Player Card Component
+ * Clean sports card layout with verified data only (photo/silhouette, jersey #, position,
+ * captain badge, real match contributions, rating when provided, Compare & Follow actions).
  */
 
-import React, { useState } from 'react';
-import {
-  Shield,
-  Star,
-  ArrowRightLeft,
-  Heart,
-  Check,
-  ExternalLink,
-  RotateCw,
-  Trophy,
-  User,
-  Flame,
-} from 'lucide-react';
-import { LineupPlayer, Player } from '../../types/football';
+import React from 'react';
+import { ArrowRightLeft, Heart, ArrowRight } from 'lucide-react';
+import type { LineupPlayer, Player } from '../../types/football';
 import { useApp } from '../../context/AppContext';
 import { PlayerAvatar } from '../common/PlayerAvatar';
 
@@ -33,67 +23,61 @@ interface PlayerCardProps {
   variant?: 'grid' | 'compact' | 'lineup';
 }
 
+function getPositionBadgeClass(pos: string): string {
+  const p = (pos || '').toUpperCase();
+  if (p === 'G' || p === 'GK') return 'bg-amber-50 text-amber-800 border-amber-200';
+  if (p.includes('D') || p === 'CB' || p === 'LB' || p === 'RB' || p.includes('CD')) {
+    return 'bg-sky-50 text-sky-800 border-sky-200';
+  }
+  if (p.includes('M') || p === 'DM' || p === 'CM' || p === 'AM') {
+    return 'bg-emerald-50 text-[#006B56] border-emerald-200';
+  }
+  if (p.includes('F') || p === 'ST' || p === 'LW' || p === 'RW' || p === 'CF') {
+    return 'bg-rose-50 text-rose-800 border-rose-200';
+  }
+  return 'bg-slate-100 text-slate-700 border-slate-200';
+}
+
 export const PlayerCard: React.FC<PlayerCardProps> = ({
   player,
   teamName,
-  teamColor = '#009270',
   isStartingXI = true,
   onCompare,
   onViewProfile,
   className = '',
-  variant = 'lineup',
 }) => {
   const { isPlayerFollowed, toggleFollowPlayer, navigateTo } = useApp();
-  const [isFlipped, setIsFlipped] = useState(false);
 
   const playerId = 'playerId' in player ? player.playerId : player.id;
   const isFollowed = isPlayerFollowed(playerId);
 
-  // Position badge colors
-  const getPositionColor = (pos: string) => {
-    switch (pos?.toUpperCase()) {
-      case 'GK':
-        return 'bg-amber-500 text-amber-950 border-amber-400';
-      case 'DF':
-      case 'CB':
-      case 'LB':
-      case 'RB':
-        return 'bg-blue-600 text-white border-blue-500';
-      case 'MF':
-      case 'CM':
-      case 'DM':
-      case 'AM':
-        return 'bg-emerald-600 text-white border-emerald-500';
-      case 'FW':
-      case 'ST':
-      case 'LW':
-      case 'RW':
-        return 'bg-rose-600 text-white border-rose-500';
-      default:
-        return 'bg-slate-700 text-white border-slate-600';
-    }
-  };
-
-  const numberLabel = player.number || ('shirtNumber' in player ? player.shirtNumber : undefined) || 0;
-  const positionLabel = player.position || 'MF';
+  const numberLabel =
+    ('shirtNumber' in player && player.shirtNumber) || player.number || 0;
+  const positionLabel = player.position || '';
   const playerName = player.name;
-  const captain = 'isCaptain' in player && player.isCaptain;
-  const goals = 'goals' in player ? player.goals : ('seasonStats' in player ? player.seasonStats.goals : undefined);
-  const assists = 'assists' in player ? player.assists : ('seasonStats' in player ? player.seasonStats.assists : undefined);
+  const captain = 'isCaptain' in player && Boolean(player.isCaptain);
+  const rating = 'rating' in player && typeof player.rating === 'number' ? player.rating : undefined;
+  const goals =
+    'goals' in player
+      ? player.goals
+      : 'seasonStats' in player
+      ? player.seasonStats?.goals
+      : undefined;
+  const assists =
+    'assists' in player
+      ? player.assists
+      : 'seasonStats' in player
+      ? player.seasonStats?.assists
+      : undefined;
   const yellowCards = 'yellowCards' in player ? player.yellowCards : undefined;
   const redCards = 'redCards' in player ? player.redCards : undefined;
-  const isSubstituted = 'isSubstituted' in player && player.isSubstituted;
-  const subMinute = 'subMinute' in player ? player.subMinute : undefined;
+  const subbedOut = 'subbedOut' in player && Boolean(player.subbedOut);
+  const subbedIn = 'subbedIn' in player && Boolean(player.subbedIn);
   const photoUrl = 'photoUrl' in player ? player.photoUrl : undefined;
   const nationality = 'nationality' in player ? player.nationality : undefined;
 
-  const handleFlipToggle = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsFlipped(!isFlipped);
-  };
-
-  const handleProfileClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleProfileClick = (e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
     if (onViewProfile) {
       onViewProfile(playerId);
     } else {
@@ -115,189 +99,158 @@ export const PlayerCard: React.FC<PlayerCardProps> = ({
     toggleFollowPlayer(playerId);
   };
 
+  const hasContributions =
+    Boolean(goals && goals > 0) ||
+    Boolean(assists && assists > 0) ||
+    Boolean(yellowCards && yellowCards > 0) ||
+    Boolean(redCards && redCards > 0) ||
+    subbedIn ||
+    subbedOut;
+
   return (
     <div
-      className={`group relative perspective-1000 select-none ${className}`}
-      onClick={handleProfileClick}
+      role="button"
+      tabIndex={0}
+      onClick={() => handleProfileClick()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleProfileClick();
+        }
+      }}
+      className={`group rounded-2xl border p-3 transition-all duration-200 cursor-pointer flex flex-col gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#008F72] ${
+        isStartingXI
+          ? 'bg-white border-slate-200 hover:border-[#008F72] hover:shadow-sm'
+          : 'bg-slate-50/80 border-slate-200/80 hover:border-slate-300'
+      } ${className}`}
     >
-      <div
-        className={`relative w-full rounded-2xl border transition-all duration-500 transform-style-3d cursor-pointer ${
-          isFlipped ? 'rotate-y-180' : ''
-        } ${
-          isStartingXI
-            ? 'bg-white/95 border-slate-200/90 shadow-xs hover:shadow-md hover:border-[#009270]'
-            : 'bg-slate-50/90 border-slate-200 shadow-2xs hover:border-slate-300'
-        }`}
-      >
-        {/* ========================================================================= */}
-        {/* CARD FRONT */}
-        {/* ========================================================================= */}
-        <div className={`p-3.5 flex flex-col justify-between h-full backface-hidden ${isFlipped ? 'pointer-events-none' : ''}`}>
-          {/* Top Row: Number, Position & Quick Flip */}
-          <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
-            <div className="flex items-center gap-1.5">
-              <span className="w-6 h-6 rounded-lg bg-slate-900 text-white font-mono font-black text-xs flex items-center justify-center shadow-2xs">
-                {numberLabel || '#'}
-              </span>
+      {/* Main identity row */}
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="relative shrink-0">
+          <PlayerAvatar
+            id={playerId}
+            name={playerName}
+            photoUrl={photoUrl}
+            number={numberLabel || undefined}
+            size="sm"
+            rounded="full"
+          />
+          {captain && (
+            <span
+              className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-amber-400 text-[#0B172A] border border-white flex items-center justify-center text-[9px] font-black"
+              title="Captain"
+            >
+              C
+            </span>
+          )}
+        </div>
 
-              <span className={`px-2 py-0.5 rounded-md font-black text-[10px] font-mono border ${getPositionColor(positionLabel)}`}>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-[13px] font-bold text-[#111827] truncate group-hover:text-[#008F72] transition-colors">
+              {playerName}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[#64748B] truncate">
+            {positionLabel && (
+              <span
+                className={`px-1.5 py-px rounded border text-[10px] font-semibold leading-tight shrink-0 ${getPositionBadgeClass(
+                  positionLabel
+                )}`}
+              >
                 {positionLabel}
               </span>
-
-              {captain && (
-                <span className="px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-[10px] shadow-2xs" title="Captain">
-                  C
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={handleFollowClick}
-                className={`p-1 rounded-md transition-colors ${
-                  isFollowed ? 'text-rose-600' : 'text-slate-400 hover:text-rose-500'
-                }`}
-                title={isFollowed ? 'Following' : 'Follow Player'}
-              >
-                <Heart className={`w-3.5 h-3.5 ${isFollowed ? 'fill-current text-rose-600' : ''}`} />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleFlipToggle}
-                className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-md transition-colors"
-                title="Flip to View Stats"
-              >
-                <RotateCw className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Player Identity */}
-          <div className="py-2.5 flex items-center gap-3">
-            {/* Real Player Photo */}
-            <div className="relative shrink-0">
-              <PlayerAvatar id={playerId} name={playerName} photoUrl={photoUrl} size="sm" />
-              {isSubstituted && (
-                <div className="absolute inset-0 bg-slate-900/60 rounded-2xl flex items-center justify-center text-[10px] font-bold text-amber-300">
-                  {subMinute ? `${subMinute}'` : 'SUB'}
-                </div>
-              )}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="font-extrabold text-xs text-slate-900 truncate group-hover:text-[#009270] transition-colors">
-                {playerName}
-              </div>
-              <div className="text-[11px] text-slate-500 truncate flex items-center gap-1 mt-0.5">
-                {nationality && <span>{nationality}</span>}
-                {nationality && teamName && <span>·</span>}
-                {teamName && <span className="truncate">{teamName}</span>}
-              </div>
-            </div>
-          </div>
-
-          {/* Match Events / Key Stats Footer */}
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-600">
-            <div className="flex items-center gap-2">
-              {goals !== undefined && goals > 0 && (
-                <span className="font-bold text-[#009270] flex items-center gap-0.5">
-                  ⚽ {goals}
-                </span>
-              )}
-              {assists !== undefined && assists > 0 && (
-                <span className="font-bold text-blue-600 flex items-center gap-0.5">
-                  🅰️ {assists}
-                </span>
-              )}
-              {yellowCards !== undefined && yellowCards > 0 && (
-                <span className="font-bold text-amber-600 flex items-center gap-0.5">
-                  🟨 {yellowCards}
-                </span>
-              )}
-              {redCards !== undefined && redCards > 0 && (
-                <span className="font-bold text-rose-600 flex items-center gap-0.5">
-                  🔴 {redCards}
-                </span>
-              )}
-              {!goals && !assists && !yellowCards && !redCards && (
-                <span className="text-slate-400 text-[10px] font-mono">
-                  {isStartingXI ? 'Starting XI' : 'Substitute'}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={handleCompareClick}
-                className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center gap-1 transition-colors"
-                title="Compare Player"
-              >
-                <ArrowRightLeft className="w-3 h-3 text-[#009270]" />
-                <span className="hidden sm:inline">Compare</span>
-              </button>
-            </div>
+            )}
+            {numberLabel > 0 && (
+              <span className="tabular-nums font-medium text-slate-500">#{numberLabel}</span>
+            )}
+            {teamName && <span className="truncate">{teamName}</span>}
+            {!teamName && nationality && <span className="truncate">{nationality}</span>}
           </div>
         </div>
 
-        {/* ========================================================================= */}
-        {/* CARD BACK / EXPANDED STATS */}
-        {/* ========================================================================= */}
-        <div
-          className={`absolute inset-0 p-3.5 rounded-2xl bg-slate-900 text-white flex flex-col justify-between backface-hidden rotate-y-180 ${
-            !isFlipped ? 'pointer-events-none' : ''
-          }`}
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-            <div className="truncate min-w-0 pr-2">
-              <div className="font-black text-xs text-white truncate">{playerName}</div>
-              <div className="text-[10px] text-slate-400 truncate">{positionLabel} · {teamName || 'Football'}</div>
-            </div>
-            <button
-              type="button"
-              onClick={handleFlipToggle}
-              className="p-1 text-slate-400 hover:text-white rounded-md transition-colors"
-              title="Flip Back"
-            >
-              <RotateCw className="w-3.5 h-3.5" />
-            </button>
-          </div>
+        {rating !== undefined && (
+          <span
+            className="px-2 py-0.5 rounded-lg bg-[#008F72]/10 text-[#006B56] text-xs font-bold tabular-nums shrink-0"
+            title="Match rating"
+          >
+            {rating.toFixed(1)}
+          </span>
+        )}
+      </div>
 
-          {/* Quick Real Stats Overview */}
-          <div className="grid grid-cols-2 gap-2 py-2 text-xs">
-            <div className="p-2 rounded-xl bg-slate-800/80 border border-slate-700/60">
-              <div className="text-[10px] text-slate-400 uppercase font-mono">Goals</div>
-              <div className="font-mono font-black text-emerald-400 text-base">{goals ?? 0}</div>
-            </div>
-            <div className="p-2 rounded-xl bg-slate-800/80 border border-slate-700/60">
-              <div className="text-[10px] text-slate-400 uppercase font-mono">Assists</div>
-              <div className="font-mono font-black text-blue-400 text-base">{assists ?? 0}</div>
-            </div>
-          </div>
+      {/* Contributions & compact action row */}
+      <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px]">
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+          {Boolean(goals && goals > 0) && (
+            <span className="inline-flex items-center gap-1 font-semibold text-[#006B56] tabular-nums">
+              {goals} {goals === 1 ? 'Goal' : 'Goals'}
+            </span>
+          )}
+          {Boolean(assists && assists > 0) && (
+            <span className="inline-flex items-center gap-1 font-semibold text-sky-700 tabular-nums">
+              {assists} {assists === 1 ? 'Assist' : 'Assists'}
+            </span>
+          )}
+          {Boolean(yellowCards && yellowCards > 0) && (
+            <span className="inline-flex items-center gap-1 font-semibold text-amber-700 tabular-nums">
+              <span className="w-2 h-2.5 rounded-[1px] bg-amber-400 border border-amber-600/40 inline-block" />
+              {yellowCards}
+            </span>
+          )}
+          {Boolean(redCards && redCards > 0) && (
+            <span className="inline-flex items-center gap-1 font-semibold text-rose-700 tabular-nums">
+              <span className="w-2 h-2.5 rounded-[1px] bg-rose-500 inline-block" />
+              {redCards}
+            </span>
+          )}
+          {subbedIn && (
+            <span className="font-medium text-emerald-700">Sub on</span>
+          )}
+          {subbedOut && (
+            <span className="font-medium text-rose-600">Sub off</span>
+          )}
+          {!hasContributions && (
+            <span className="text-slate-400 font-medium">
+              {isStartingXI ? 'Starter' : 'Substitute'}
+            </span>
+          )}
+        </div>
 
-          {/* Actions */}
-          <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={handleCompareClick}
-              className="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200 flex items-center justify-center gap-1 transition-colors"
-            >
-              <ArrowRightLeft className="w-3 h-3 text-[#009270]" />
-              <span>Compare</span>
-            </button>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={handleFollowClick}
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+              isFollowed
+                ? 'text-rose-600 bg-rose-50'
+                : 'text-slate-400 hover:text-rose-500 hover:bg-slate-100'
+            }`}
+            aria-label={isFollowed ? `Unfollow ${playerName}` : `Follow ${playerName}`}
+            title={isFollowed ? 'Following' : 'Follow player'}
+          >
+            <Heart className={`w-3.5 h-3.5 ${isFollowed ? 'fill-current' : ''}`} />
+          </button>
 
-            <button
-              type="button"
-              onClick={handleProfileClick}
-              className="flex-1 py-1.5 rounded-lg bg-[#009270] hover:bg-[#028060] text-[10px] font-black text-white flex items-center justify-center gap-1 transition-colors shadow-xs"
-            >
-              <span>Profile</span>
-              <ExternalLink className="w-3 h-3" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleCompareClick}
+            className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+            title="Compare player"
+          >
+            <ArrowRightLeft className="w-3 h-3 text-[#008F72]" />
+            <span className="hidden sm:inline">Compare</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleProfileClick}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-[#008F72] hover:bg-emerald-50 transition-colors cursor-pointer"
+            aria-label={`View ${playerName} details`}
+            title="View details"
+          >
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
     </div>

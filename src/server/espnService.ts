@@ -15,6 +15,10 @@ import {
   resolveCompetitionCategory,
   validateMatchIntegrity,
 } from '../utils/footballClassification.js';
+import {
+  normalizeEspnEvents,
+  normalizeEspnLineups,
+} from '../utils/matchEventNormalizer.js';
 
 export interface EspnLeagueMeta {
   id?: string;
@@ -148,48 +152,19 @@ export function parseEspnEvent(
   }
   const whereToWatch = broadcastNames.size > 0 ? Array.from(broadcastNames) : undefined;
 
-  // Parse goal events, cards, and substitutions
-  const events: any[] = [];
-  const rawDetails = comp.details || ev.details || ev.scoringPlays || comp.scoringPlays || ev.keyEvents || [];
-  if (Array.isArray(rawDetails)) {
-    for (let idx = 0; idx < rawDetails.length; idx++) {
-      const d = rawDetails[idx];
-      const isGoal = d.type?.text === 'Goal' || d.type?.id === '70' || d.scoringPlay === true || d.type?.name?.includes('Goal');
-      const isCard = d.type?.text?.includes('Card') || d.type?.name?.includes('Card');
-      const isYellow = isCard && (d.type?.text?.includes('Yellow') || d.type?.id === '51');
-      const isRed = isCard && (d.type?.text?.includes('Red') || d.type?.id === '52');
-      const isSub = d.type?.text === 'Substitution' || d.type?.id === '11';
+  const homeTeamName = homeComp.team.displayName || homeComp.team.name;
+  const awayTeamName = awayComp.team.displayName || awayComp.team.name;
 
-      const teamId = String(d.team?.id || '');
-      const athlete = d.athletesInvolved?.[0] || d.athlete || {};
-      const subIn = d.athletesInvolved?.[0] || {};
-      const subOut = d.athletesInvolved?.[1] || {};
-
-      let type: any = 'GOAL';
-      if (isYellow) type = 'YELLOW_CARD';
-      else if (isRed) type = 'RED_CARD';
-      else if (isSub) type = 'SUBSTITUTION';
-      else if (isGoal) type = 'GOAL';
-      else continue;
-
-      const rawClock = d.clock?.displayValue || d.clock?.value || d.time?.displayValue || '0';
-      const eventMin = parseInt(String(rawClock).replace("'", ''), 10) || 0;
-
-      events.push({
-        id: `ev-${d.id || `${eventMin}-${idx}`}`,
-        minute: eventMin,
-        type,
-        teamId: `team-${teamId}`,
-        teamName: teamId === String(homeComp.team.id) ? homeComp.team.displayName : awayComp.team.displayName,
-        playerId: athlete.id ? `p-${athlete.id}` : undefined,
-        playerName: athlete.fullName || athlete.displayName || athlete.name || athlete.shortName || `${teamId === String(homeComp.team.id) ? homeComp.team.displayName : awayComp.team.displayName}`,
-        playerInName: isSub ? (subIn.fullName || subIn.displayName || subIn.name || subIn.shortName) : undefined,
-        playerOutName: isSub ? (subOut.fullName || subOut.displayName || subOut.name || subOut.shortName) : undefined,
-        detail: d.text || d.description || d.type?.text,
-        isHomeTeam: teamId === String(homeComp.team.id),
-      });
-    }
-  }
+  // Parse goal events, cards, VAR, and substitutions using centralized verified normalizer
+  const events = normalizeEspnEvents({
+    keyEvents: ev.keyEvents || comp.keyEvents || [],
+    headerDetails: comp.details || ev.details || ev.scoringPlays || comp.scoringPlays || [],
+    plays: ev.plays || comp.plays || [],
+    homeTeamId: String(homeComp.team.id || ''),
+    homeTeamName,
+    awayTeamId: String(awayComp.team.id || ''),
+    awayTeamName,
+  });
 
   // Parse Boxscore Statistics ONLY when verified provider stats exist (never fabricate 50/50)
   let statistics: any = undefined;
@@ -255,53 +230,15 @@ export function parseEspnEvent(
     }
   }
 
-  // Parse Lineups from Rosters
-  let lineups: any = undefined;
-  const rawRosters = ev.rosters || comp.rosters;
-  if (Array.isArray(rawRosters) && rawRosters.length >= 2) {
-    const homeRoster = rawRosters.find((r: any) => String(r.team?.id) === String(homeComp.team.id)) || rawRosters[0];
-    const awayRoster = rawRosters.find((r: any) => String(r.team?.id) === String(awayComp.team.id)) || rawRosters[1];
+  // Parse Lineups from verified rosters (no fake coach names or hardcoded coords)
+  const lineups = normalizeEspnLineups(
+    ev.rosters || comp.rosters,
+    String(homeComp.team.id || ''),
+    homeTeamName,
+    String(awayComp.team.id || ''),
+    awayTeamName
+  );
 
-    const parseLineup = (roster: any, isHome: boolean) => {
-      const starting = (roster.roster || []).filter((p: any) => p.starter === true);
-      const bench = (roster.roster || []).filter((p: any) => p.starter === false);
-      const coach = roster.coach?.[0]?.displayName || (isHome ? 'Manager' : 'Head Coach');
-      const formatPlayer = (p: any, idx: number) => {
-        const jerseyNum = parseInt(String(p.jersey || p.athlete?.jersey || '0'), 10) || 1;
-        const athleteName =
-          p.athlete?.fullName ||
-          p.athlete?.displayName ||
-          p.athlete?.name ||
-          p.athlete?.shortName ||
-          p.displayName ||
-          p.name ||
-          `${isHome ? homeTeamName : awayTeamName} #${jerseyNum}`;
-        return {
-          playerId: `p-${p.athlete?.id || `${isHome ? 'h' : 'a'}-${jerseyNum}-${idx}`}`,
-          name: athleteName,
-          shirtNumber: jerseyNum,
-          position: p.position?.abbreviation || p.athlete?.position?.abbreviation || 'MF',
-          gridPosition: { x: 50, y: 50 },
-          isCaptain: p.captain || false,
-        };
-      };
-
-      return {
-        formation: roster.formation || '—',
-        coach,
-        startingXI: starting.map(formatPlayer),
-        bench: bench.map(formatPlayer),
-      };
-    };
-
-    lineups = {
-      home: parseLineup(homeRoster, true),
-      away: parseLineup(awayRoster, false),
-    };
-  }
-
-  const homeTeamName = homeComp.team.displayName || homeComp.team.name;
-  const awayTeamName = awayComp.team.displayName || awayComp.team.name;
   const homeIsNational = isNationalTeam(homeTeamName, homeComp.team.location, homeComp.team.isNational);
   const awayIsNational = isNationalTeam(awayTeamName, awayComp.team.location, awayComp.team.isNational);
 
@@ -521,7 +458,9 @@ export async function fetchEspnEventSummary(eventId: string): Promise<Match | nu
           ...data.header,
           boxscore: data.boxscore,
           rosters: data.rosters,
-          details: data.header?.competitions?.[0]?.details || data.keyEvents || data.plays,
+          keyEvents: data.keyEvents,
+          details: data.header?.competitions?.[0]?.details,
+          plays: data.plays,
         });
       }
     }
@@ -790,10 +729,14 @@ export async function searchVerifiedMatches(rawQuery: string): Promise<{
         for (const m of list) {
           const homeNum = m.homeTeam.id.replace('team-', '');
           const awayNum = m.awayTeam.id.replace('team-', '');
+          const targetAId = String(teamA.numericId);
+          const targetAName = teamA.name.toLowerCase();
+          const homeMatchesA = homeNum === targetAId || m.homeTeam.name.toLowerCase().includes(targetAName);
+          const awayMatchesA = awayNum === targetAId || m.awayTeam.name.toLowerCase().includes(targetAName);
           const homeMatchesB = homeNum === targetBId || m.homeTeam.name.toLowerCase().includes(targetBName);
           const awayMatchesB = awayNum === targetBId || m.awayTeam.name.toLowerCase().includes(targetBName);
 
-          if (homeMatchesB || awayMatchesB) {
+          if ((homeMatchesA && awayMatchesB) || (homeMatchesB && awayMatchesA)) {
             matchedMatchesMap.set(m.id, m);
           }
         }

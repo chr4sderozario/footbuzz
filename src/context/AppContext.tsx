@@ -66,7 +66,8 @@ export type NavTab =
   | 'contact'
   | 'privacy'
   | 'terms'
-  | 'about';
+  | 'about'
+  | 'not-found';
 
 const ACCOUNT_SECTION_PATHS: Record<AccountSection, string> = {
   profile: '/profile',
@@ -96,6 +97,17 @@ function isAccountPath(pathname: string): boolean {
 
 function resolveTabFromPathname(pathname: string): NavTab {
   const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/' || clean === '/index.html' || clean === '/home') return 'home';
+  if (clean === '/matches' || clean === '/live' || clean === '/scores') return 'matches';
+  if (clean === '/news' || clean === '/lightning-news') return 'lightning-news';
+  if (clean === '/leagues' || clean === '/competitions') return 'competitions';
+  if (clean === '/teams') return 'teams';
+  if (clean === '/players') return 'players';
+  if (clean === '/discover') return 'discover';
+  if (clean === '/history') return 'history';
+  if (clean === '/search') return 'search';
+  if (clean === '/womens-football' || clean === '/women') return 'womens-football';
+  if (clean === '/tournament-countdowns' || clean === '/countdowns') return 'tournament-countdowns';
   if (clean === '/founder') return 'founder';
   if (clean === '/acknowledgements') return 'acknowledgements';
   if (clean === '/contact') return 'contact';
@@ -103,7 +115,7 @@ function resolveTabFromPathname(pathname: string): NavTab {
   if (clean === '/terms') return 'terms';
   if (clean === '/about') return 'about';
   if (isAccountPath(clean)) return 'account';
-  return 'home';
+  return 'not-found';
 }
 
 function isStandaloneEditorialPath(pathname: string): boolean {
@@ -348,7 +360,10 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 function mapFirebaseErrorMessage(err: any): string {
   const code = err?.code || '';
   if (code === 'auth/operation-not-allowed') {
-    return 'Email/Password sign-in is not yet enabled in Firebase Console. Please use Google Sign-In or enable Email/Password under Firebase Console → Authentication → Sign-in method.';
+    return 'This sign-in method is not yet enabled in Firebase Console. Enable Google and Email/Password under Firebase Console → Authentication → Sign-in method.';
+  }
+  if (code === 'auth/unauthorized-domain') {
+    return 'This domain is not yet authorized for sign-in. Add footbuzz.in and www.footbuzz.in under Firebase Console → Authentication → Settings → Authorized domains.';
   }
   if (code === 'auth/email-already-in-use') {
     return 'An account with this email already exists. Try signing in instead.';
@@ -362,8 +377,20 @@ function mapFirebaseErrorMessage(err: any): string {
   if (code === 'auth/popup-closed-by-user') {
     return 'Sign-in window was closed before finishing.';
   }
+  if (code === 'auth/cancelled-popup-request') {
+    return 'Another sign-in window is already open. Please finish or close it and try again.';
+  }
   if (code === 'auth/popup-blocked') {
     return 'Sign-in popup was blocked by your browser. Please allow popups for this site.';
+  }
+  if (code === 'auth/account-exists-with-different-credential') {
+    return 'An account already exists with this email using a different sign-in method.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Network error during sign-in. Check your internet connection and try again.';
+  }
+  if (code === 'auth/invalid-api-key' || code === 'auth/internal-error') {
+    return 'Authentication service configuration error. Please try again later.';
   }
   if (code === 'auth/requires-recent-login') {
     return 'For security, please sign out and sign back in before deleting your account.';
@@ -376,6 +403,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('footbuzz_theme');
       if (saved === 'light' || saved === 'dark') return saved;
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        return 'dark';
+      }
     }
     return 'light';
   });
@@ -406,7 +436,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [compareMatchIds, setCompareMatchIds] = useState<[string, string] | null>(null);
   const [comparePlayerIds, setComparePlayerIds] = useState<[string, string] | null>(null);
 
-  const [globalSearchQuery, setGlobalSearchQuery] = useState('');
+  const [globalSearchQuery, setGlobalSearchQuery] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const q = new URLSearchParams(window.location.search).get('q');
+      if (q) return q;
+    }
+    return '';
+  });
   const [selectedLeagueFilter, setSelectedLeagueFilter] = useState<string>('all');
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
   const [introModalOpen, setIntroModalOpen] = useState<boolean>(() => {
@@ -439,6 +475,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const profileDocExistsRef = useRef<string | null>(null);
   const currentTabRef = useRef<NavTab>(currentTab);
   currentTabRef.current = currentTab;
+  const googleSignInPendingRef = useRef<boolean>(false);
 
   const addToast = useCallback((title: string, description: string, type: ToastMessage['type'] = 'INFO') => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -699,9 +736,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (typeof window === 'undefined') return;
     const handlePopState = () => {
       const pathname = window.location.pathname;
-      setCurrentTab(resolveTabFromPathname(pathname));
+      const tab = resolveTabFromPathname(pathname);
+      setCurrentTab(tab);
       if (isAccountPath(pathname)) {
         setAccountSectionState(resolveAccountSectionFromPathname(pathname));
+      }
+      if (tab === 'search') {
+        const q = new URLSearchParams(window.location.search).get('q') || '';
+        setGlobalSearchQuery(q);
       }
     };
     window.addEventListener('popstate', handlePopState);
@@ -777,6 +819,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // --- Auth Actions ---
   const signInWithGoogle = async () => {
     if (!auth) throw new Error('Firebase Auth is not initialized.');
+    if (googleSignInPendingRef.current) return;
+    googleSignInPendingRef.current = true;
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       setFirebaseUser(cred.user);
@@ -786,6 +830,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addToast('Signed In with Google', `Welcome, ${cred.user.displayName || cred.user.email}`, 'SUCCESS');
     } catch (err: any) {
       throw new Error(mapFirebaseErrorMessage(err));
+    } finally {
+      googleSignInPendingRef.current = false;
     }
   };
 
@@ -1059,6 +1105,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (currentClean !== nextPath) {
           window.history.pushState({ tab, section: targetSection || accountSection }, '', nextPath);
         }
+      } else if (tab === 'search') {
+        const targetQ = params?.query !== undefined ? String(params.query).trim() : globalSearchQuery.trim();
+        const nextUrl = targetQ ? `/search?q=${encodeURIComponent(targetQ)}` : '/search';
+        if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+          window.history.pushState({ tab, query: targetQ }, '', nextUrl);
+        }
       } else if (
         tab === 'founder' ||
         tab === 'acknowledgements' ||
@@ -1071,7 +1123,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (currentClean !== nextPath) {
           window.history.pushState({ tab }, '', nextPath);
         }
-      } else if (isStandaloneEditorialPath(currentClean) || isAccountPath(currentClean)) {
+      } else if (isStandaloneEditorialPath(currentClean) || isAccountPath(currentClean) || currentClean === '/search') {
         window.history.pushState({ tab }, '', '/');
       }
     }

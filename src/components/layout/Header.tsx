@@ -13,17 +13,17 @@ import {
   X,
   ChevronDown,
   ChevronRight,
-  Crown,
   Layers,
   Sparkles,
   Heart,
   Bookmark,
   Settings,
+  LogOut,
 } from 'lucide-react';
 import { AccountSection, NavTab, getUserInitials, useApp } from '../../context/AppContext';
 import { PWAInstallButton } from '../common/PWAInstallButton';
 import { FootballToolHubModal } from '../tools/FootballToolHubModal';
-import { SubscriptionPlansModal } from '../common/SubscriptionPlansModal';
+import { GlobalSearchBar } from '../search/GlobalSearchBar';
 
 export const Header: React.FC = () => {
   const {
@@ -34,11 +34,9 @@ export const Header: React.FC = () => {
     firebaseUser,
     authReady,
     isLoggedIn,
-    isAdFree,
+    logout,
     setAuthModalOpen,
     setIntroModalOpen,
-    globalSearchQuery,
-    setGlobalSearchQuery,
   } = useApp();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -46,7 +44,6 @@ export const Header: React.FC = () => {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const [toolHubOpen, setToolHubOpen] = useState(false);
-  const [subPlansOpen, setSubPlansOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement | null>(null);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -118,7 +115,6 @@ export const Header: React.FC = () => {
     { id: 'tournament-countdowns', label: 'Tournament Countdowns' },
     { label: 'FootBuzz Tools Hub', action: () => setToolHubOpen(true) },
     { label: 'League Guide', action: () => setIntroModalOpen(true) },
-    { label: isAdFree ? 'FootBuzz Plus (Active)' : 'FootBuzz Plus', action: () => setSubPlansOpen(true) },
     { id: 'founder', label: 'Founder · John Christiano Rozario' },
     { id: 'contact', label: 'Support & Contact' },
   ];
@@ -166,6 +162,9 @@ export const Header: React.FC = () => {
             />
             <span className="text-xl font-extrabold tracking-tight text-white">
               FootBuzz
+            </span>
+            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/15 text-emerald-50 leading-none">
+              Beta
             </span>
           </button>
         </div>
@@ -216,9 +215,6 @@ export const Header: React.FC = () => {
                     className="w-full text-left px-4 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer flex items-center justify-between"
                   >
                     <span>{item.label}</span>
-                    {item.label.includes('Plus') && (
-                      <Crown className="w-3.5 h-3.5 text-[#FFB800]" />
-                    )}
                   </button>
                 ))}
               </div>
@@ -228,25 +224,7 @@ export const Header: React.FC = () => {
 
         {/* Right: Search + Account */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              navigateTo('search');
-            }}
-            className="hidden lg:flex items-center gap-1.5 bg-[#006B57]/70 focus-within:bg-white focus-within:text-slate-900 border border-white/20 rounded-lg px-2.5 py-1 transition-colors"
-          >
-            <Search className="w-3.5 h-3.5 text-emerald-100 shrink-0" />
-            <input
-              type="text"
-              placeholder="Search matches, teams..."
-              value={globalSearchQuery}
-              onChange={(e) => setGlobalSearchQuery(e.target.value)}
-              onFocus={() => {
-                if (currentTab !== 'search') navigateTo('search');
-              }}
-              className="bg-transparent border-none text-xs text-white placeholder-emerald-100/80 focus:text-slate-900 focus:placeholder-slate-400 focus:outline-none w-36 xl:w-44"
-            />
-          </form>
+          <GlobalSearchBar />
 
           <button
             type="button"
@@ -291,11 +269,6 @@ export const Header: React.FC = () => {
                 ) : (
                   <span className="text-xs font-black tracking-tight font-display select-none">
                     {initials}
-                  </span>
-                )}
-                {isAdFree && (
-                  <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#081521] border border-white flex items-center justify-center">
-                    <Crown className="w-2.5 h-2.5 text-[#FFB800]" />
                   </span>
                 )}
               </button>
@@ -357,6 +330,21 @@ export const Header: React.FC = () => {
                       );
                     })}
                   </div>
+
+                  <div className="border-t border-slate-200 dark:border-slate-700 py-1.5">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        void logout();
+                      }}
+                      className="w-full text-left px-4 py-2.5 text-xs font-bold flex items-center gap-2.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4 shrink-0" />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -410,7 +398,6 @@ export const Header: React.FC = () => {
                 <span className="flex items-center gap-2">
                   {item.label.includes('Tools') && <Layers className="w-3.5 h-3.5" />}
                   {item.label.includes('Guide') && <Sparkles className="w-3.5 h-3.5" />}
-                  {item.label.includes('Plus') && <Crown className="w-3.5 h-3.5 text-[#FFB800]" />}
                   <span>{item.label}</span>
                 </span>
                 <ChevronRight className="w-3.5 h-3.5 opacity-60" />
@@ -425,7 +412,6 @@ export const Header: React.FC = () => {
       )}
 
       <FootballToolHubModal isOpen={toolHubOpen} onClose={() => setToolHubOpen(false)} />
-      <SubscriptionPlansModal isOpen={subPlansOpen} onClose={() => setSubPlansOpen(false)} />
     </header>
   );
 };
