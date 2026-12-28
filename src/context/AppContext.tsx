@@ -65,7 +65,8 @@ export type NavTab =
   | 'acknowledgements'
   | 'contact'
   | 'privacy'
-  | 'terms';
+  | 'terms'
+  | 'about';
 
 const ACCOUNT_SECTION_PATHS: Record<AccountSection, string> = {
   profile: '/profile',
@@ -100,6 +101,7 @@ function resolveTabFromPathname(pathname: string): NavTab {
   if (clean === '/contact') return 'contact';
   if (clean === '/privacy') return 'privacy';
   if (clean === '/terms') return 'terms';
+  if (clean === '/about') return 'about';
   if (isAccountPath(clean)) return 'account';
   return 'home';
 }
@@ -111,7 +113,8 @@ function isStandaloneEditorialPath(pathname: string): boolean {
     clean === '/acknowledgements' ||
     clean === '/contact' ||
     clean === '/privacy' ||
-    clean === '/terms'
+    clean === '/terms' ||
+    clean === '/about'
   );
 }
 
@@ -1061,7 +1064,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         tab === 'acknowledgements' ||
         tab === 'contact' ||
         tab === 'privacy' ||
-        tab === 'terms'
+        tab === 'terms' ||
+        tab === 'about'
       ) {
         const nextPath = `/${tab}`;
         if (currentClean !== nextPath) {

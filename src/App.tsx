@@ -37,6 +37,7 @@ import { FounderPage } from './components/founder/FounderPage';
 import { AcknowledgementsPage } from './components/founder/AcknowledgementsPage';
 import { ContactPage } from './components/common/ContactPage';
 import { LegalPage } from './components/common/LegalPage';
+import { AboutPage } from './components/common/AboutPage';
 import {
   HOME_SEO,
   FOUNDER_SEO,
@@ -44,6 +45,7 @@ import {
   CONTACT_SEO,
   PRIVACY_SEO,
   TERMS_SEO,
+  ABOUT_SEO,
   applyClientSeo,
   syncFounderJsonLd,
 } from './utils/founderSeo';
@@ -76,6 +78,9 @@ const MainContent: React.FC = () => {
       syncFounderJsonLd(false);
     } else if (currentTab === 'terms') {
       applyClientSeo(TERMS_SEO);
+      syncFounderJsonLd(false);
+    } else if (currentTab === 'about') {
+      applyClientSeo(ABOUT_SEO);
       syncFounderJsonLd(false);
     } else {
       applyClientSeo(HOME_SEO);
@@ -118,6 +123,7 @@ const MainContent: React.FC = () => {
       {currentTab === 'contact' && <ContactPage />}
       {currentTab === 'privacy' && <LegalPage variant="privacy" />}
       {currentTab === 'terms' && <LegalPage variant="terms" />}
+      {currentTab === 'about' && <AboutPage />}
     </main>
   );
 };
@@ -141,6 +147,7 @@ const AppShell: React.FC = () => {
         clean === '/contact' ||
         clean === '/privacy' ||
         clean === '/terms' ||
+        clean === '/about' ||
         clean === '/account' ||
         clean === '/profile' ||
         clean === '/favourite-teams' ||
@@ -155,7 +162,8 @@ const AppShell: React.FC = () => {
     currentTab === 'acknowledgements' ||
     currentTab === 'contact' ||
     currentTab === 'privacy' ||
-    currentTab === 'terms';
+    currentTab === 'terms' ||
+    currentTab === 'about';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F8F7] text-[#0B1210] selection:bg-emerald-500/30 selection:text-emerald-900 transition-colors">

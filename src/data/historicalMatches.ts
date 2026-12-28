@@ -27,7 +27,7 @@ export const HISTORICAL_VERIFIED_MATCHES: Match[] = [
       name: 'Brazil',
       shortName: 'Brazil',
       code: 'BRA',
-      crestUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/Brazil_national_football_team_crest.svg/300px-Brazil_national_football_team_crest.svg.png',
+      crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/205.png',
       country: 'Brazil',
     },
     awayTeam: {
@@ -35,7 +35,7 @@ export const HISTORICAL_VERIFIED_MATCHES: Match[] = [
       name: 'Italy',
       shortName: 'Italy',
       code: 'ITA',
-      crestUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/FIGC_Logo_2023.svg/300px-FIGC_Logo_2023.svg.png',
+      crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/480.png',
       country: 'Italy',
     },
     score: {
@@ -120,7 +120,7 @@ export const HISTORICAL_VERIFIED_MATCHES: Match[] = [
       name: 'Argentina',
       shortName: 'Argentina',
       code: 'ARG',
-      crestUrl: 'https://upload.wikimedia.org/wikipedia/en/thumb/d/d1/Argentina_national_football_team_logo.svg/300px-Argentina_national_football_team_logo.svg.png',
+      crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/202.png',
       country: 'Argentina',
     },
     awayTeam: {
@@ -128,7 +128,7 @@ export const HISTORICAL_VERIFIED_MATCHES: Match[] = [
       name: 'France',
       shortName: 'France',
       code: 'FRA',
-      crestUrl: 'https://upload.wikimedia.org/wikipedia/en/thumb/e/e0/France_national_football_team_seal.svg/300px-France_national_football_team_seal.svg.png',
+      crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/478.png',
       country: 'France',
     },
     score: {

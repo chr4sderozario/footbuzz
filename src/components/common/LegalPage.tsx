@@ -1,8 +1,8 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * FootBuzz.in — Founded and developed by John Christiano Rozario (2026).
- * Clean Privacy Policy and Terms of Service pages.
+ * FootBuzz.in — Operated by John Christiano Rozario, Kolkata, India.
+ * Privacy Policy (/privacy) and Terms of Service (/terms) pages.
  */
 
 import React from 'react';
@@ -19,121 +19,211 @@ export const LegalPage: React.FC<LegalPageProps> = ({ variant }) => {
   const isPrivacy = variant === 'privacy';
 
   return (
-    <article className="bg-[#FBF9F5] text-[#1C1917] -mx-4 sm:-mx-6 lg:-mx-8 -mt-6 px-4 sm:px-6 lg:px-8 border-b border-stone-200">
-      <div className="max-w-3xl mx-auto py-14 sm:py-20 space-y-10">
-        <nav aria-label="Breadcrumb" className="pb-4 border-b border-stone-200 flex items-center gap-2 text-xs font-mono text-stone-500">
+    <article className="py-10 sm:py-14">
+      <div className="max-w-[720px] mx-auto space-y-8">
+        <nav aria-label="Breadcrumb" className="pb-4 border-b border-slate-200 flex items-center gap-2 text-xs text-slate-500">
           <a
             href="/"
             onClick={(e) => {
               e.preventDefault();
               navigateTo('home');
             }}
-            className="hover:text-[#00745A] transition-colors"
+            className="hover:text-[#009270] transition-colors"
           >
             FootBuzz
           </a>
           <span aria-hidden="true">/</span>
-          <span className="text-stone-900">{isPrivacy ? 'Privacy Policy' : 'Terms of Service'}</span>
+          <span className="text-slate-900 font-medium">{isPrivacy ? 'Privacy Policy' : 'Terms of Service'}</span>
         </nav>
 
         <header className="space-y-3">
-          <p className="text-xs font-mono text-[#00745A] font-semibold">
-            FootBuzz.in &middot; Updated 2026
+          <p className="text-xs font-medium text-[#009270]">
+            FootBuzz.in &middot; Last updated: 27 December 2026
           </p>
-          <h1
-            className="text-4xl font-medium text-[#081521]"
-            style={{ fontFamily: "'Fraunces', Georgia, serif" }}
-          >
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#009270]">
             {isPrivacy ? 'Privacy Policy' : 'Terms of Service'}
           </h1>
+          <p className="text-sm text-slate-600">
+            FootBuzz is operated by {FOUNDER_CONFIG.fullName}, Kolkata, India.
+          </p>
         </header>
 
         {isPrivacy ? (
-          <div className="space-y-6 text-[15px] leading-[1.78] text-stone-700">
+          <div className="space-y-7 text-[15px] leading-7 text-slate-700">
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-[#081521]">1. Local preferences &amp; browsing</h2>
+              <h2 className="text-xl font-semibold text-[#009270]">1. Information stored locally in your browser</h2>
               <p>
-                FootBuzz stores guest viewing preferences (such as theme, preferred football category, timezone and locally saved clubs or matches) directly in your browser&apos;s local storage so the site works smoothly without requiring an account.
+                FootBuzz works without requiring an account. Guest preferences — such as theme, preferred football category, timezone, saved matches, followed clubs, and reminder selections — are stored locally in your browser&apos;s storage so your settings persist on your device.
               </p>
             </section>
+
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-[#081521]">2. Optional authenticated accounts</h2>
+              <h2 className="text-xl font-semibold text-[#009270]">2. Optional account information</h2>
               <p>
-                If you choose to sign in, Firebase Authentication manages your session securely and Cloud Firestore stores only your chosen profile display name, email address, saved football preferences, notification toggles and privacy consent settings under owner-only security rules.
+                If you choose to sign in using Google Sign-In or email and password, Firebase Authentication manages your session. Cloud Firestore stores only the profile details you provide or save inside FootBuzz (display name, email address, favourite teams/competitions/players/matches, timezone, preferred category, notification preferences, and privacy consent toggles) under owner-only security rules.
               </p>
             </section>
+
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-[#081521]">3. Advertising &amp; analytics choices</h2>
-              <p>
-                Live commercial advertising is disabled by default. Signed-in users can review and update consent preferences anytime from Settings inside their FootBuzz account.
+              <h2 className="text-xl font-semibold text-[#009270]">3. Analytics</h2>
+              <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                [DELETE THIS SECTION if no analytics is used — confirm before launch. As of 27 December 2026, no analytics or tracking SDK (such as Google Analytics, Firebase Analytics, Plausible, or Vercel Analytics) is initialized in the FootBuzz application code.]
               </p>
             </section>
+
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-[#081521]">4. Third-party services</h2>
+              <h2 className="text-xl font-semibold text-[#009270]">4. Third-party services and data providers</h2>
               <p>
-                Match scores, news and embedded media links are retrieved from external providers acknowledged on our{' '}
+                Live scores, fixtures, football news, and optional video links are fetched from external providers acknowledged on the{' '}
                 <a
                   href="/acknowledgements"
                   onClick={(e) => {
                     e.preventDefault();
                     navigateTo('acknowledgements');
                   }}
-                  className="underline decoration-[#00745A]/60 underline-offset-4 hover:text-[#00745A] font-medium"
+                  className="text-[#009270] underline decoration-[#009270]/40 underline-offset-4 hover:decoration-[#009270] font-medium"
                 >
                   Acknowledgements page
                 </a>
-                . Those services operate under their own privacy policies.
+                . Hosting and authentication infrastructure are provided by Vercel and Google Firebase. External sites and embedded media operate under their own privacy policies.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-xl font-semibold text-[#009270]">5. Your choices and account deletion</h2>
+              <p>
+                You can clear locally stored preferences anytime via your browser settings. Signed-in users can update their saved preferences or permanently delete their account and Firestore profile from Account Settings inside FootBuzz.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-xl font-semibold text-[#009270]">6. Privacy contact</h2>
+              <p>
+                For privacy questions, data requests, or deletion assistance, contact {FOUNDER_CONFIG.fullName} (Kolkata, India) at{' '}
+                <a
+                  href="mailto:johnrozario@footbuzz.in"
+                  className="text-[#009270] underline decoration-[#009270]/40 underline-offset-4 hover:decoration-[#009270] font-medium break-all"
+                >
+                  johnrozario@footbuzz.in
+                </a>{' '}
+                or{' '}
+                <a
+                  href="mailto:johnchristianorozario@gmail.com"
+                  className="text-[#009270] underline decoration-[#009270]/40 underline-offset-4 hover:decoration-[#009270] font-medium break-all"
+                >
+                  johnchristianorozario@gmail.com
+                </a>
+                .
               </p>
             </section>
           </div>
         ) : (
-          <div className="space-y-6 text-[15px] leading-[1.78] text-stone-700">
+          <div className="space-y-7 text-[15px] leading-7 text-slate-700">
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-[#081521]">1. Independent platform</h2>
+              <h2 className="text-xl font-semibold text-[#009270]">1. Acceptance of terms</h2>
               <p>
-                FootBuzz.in is an independent football information platform founded and developed by{' '}
+                By accessing or using FootBuzz (footbuzz.in), you agree to these Terms of Service. If you do not agree with these terms, please stop using the site.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-xl font-semibold text-[#009270]">2. Independent platform</h2>
+              <p>
+                FootBuzz is an independent football scores, fixtures, and news website operated by{' '}
                 <a
                   href="/founder"
                   onClick={(e) => {
                     e.preventDefault();
                     navigateTo('founder');
                   }}
-                  className="underline decoration-[#00745A]/60 underline-offset-4 hover:text-[#00745A] font-medium"
+                  className="text-[#009270] underline decoration-[#009270]/40 underline-offset-4 hover:decoration-[#009270] font-medium"
                 >
                   {FOUNDER_CONFIG.fullName}
                 </a>
-                . It is not officially affiliated with or endorsed by any football league, club or third-party provider referenced on the site.
+                , Kolkata, India. FootBuzz is not officially affiliated with, sponsored by, or endorsed by any football league, federation, club, broadcaster, or third-party provider referenced on the site.
               </p>
             </section>
+
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-[#081521]">2. Football data &amp; accuracy</h2>
+              <h2 className="text-xl font-semibold text-[#009270]">3. Informational football data</h2>
               <p>
-                Fixtures, live scores and news are provided for informational and fan-discovery purposes from third-party feeds. While FootBuzz aims to classify and display information accurately, data delays or upstream errors can occur.
+                Match schedules, scores, lineups, standings, and news are provided for general informational purposes from external feeds. Upstream delays, omissions, or corrections may occur, and FootBuzz makes no guarantee that every feed item is error-free or real-time at all times.
               </p>
             </section>
+
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-[#081521]">3. Acceptable use &amp; accounts</h2>
+              <h2 className="text-xl font-semibold text-[#009270]">4. Optional user accounts</h2>
               <p>
-                Please use FootBuzz responsibly and do not attempt to disrupt services, bypass security rules or misuse user accounts. You can delete your optional account data anytime from Account Settings.
+                Creating an account is optional. You are responsible for maintaining the confidentiality of your login credentials and for activity under your account. You may delete your account at any time from Account Settings.
               </p>
             </section>
+
             <section className="space-y-2">
-              <h2 className="text-lg font-semibold text-[#081521]">4. Ongoing updates</h2>
+              <h2 className="text-xl font-semibold text-[#009270]">5. Acceptable use</h2>
               <p>
-                As an actively evolving independent project, features and these terms may be updated as FootBuzz grows.
+                You agree not to misuse FootBuzz, interfere with its servers or APIs, attempt unauthorized access to user data or infrastructure, scrape the service excessively, or use the site for unlawful purposes.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-xl font-semibold text-[#009270]">6. Intellectual property and third-party marks</h2>
+              <p>
+                Club names, competition names, team crests, news headlines, and external trademarks remain the property of their respective owners. Original FootBuzz site design, branding, and software remain the property of {FOUNDER_CONFIG.fullName}.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-xl font-semibold text-[#009270]">7. Third-party links and external services</h2>
+              <p>
+                FootBuzz may link to external news articles, video sources, or referenced platforms. FootBuzz does not control and is not responsible for the content, availability, or policies of external websites.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-xl font-semibold text-[#009270]">8. Service availability and updates</h2>
+              <p>
+                As an actively maintained independent project, features, layouts, data coverage, and these terms may be updated, paused, or changed over time without prior notice. The &ldquo;Last updated&rdquo; date above reflects the most recent revision.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-xl font-semibold text-[#009270]">9. Limitation of liability</h2>
+              <p>
+                FootBuzz is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo; without warranties of any kind. To the fullest extent permitted by applicable law, the operator is not liable for indirect, incidental, or consequential damages arising from use of the site or reliance on displayed football data.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-xl font-semibold text-[#009270]">10. Governing law and contact</h2>
+              <p>
+                These terms are governed by the laws of India, with jurisdiction in Kolkata, West Bengal, India. For questions about these terms, email{' '}
+                <a
+                  href="mailto:johnrozario@footbuzz.in"
+                  className="text-[#009270] underline decoration-[#009270]/40 underline-offset-4 hover:decoration-[#009270] font-medium break-all"
+                >
+                  johnrozario@footbuzz.in
+                </a>{' '}
+                or{' '}
+                <a
+                  href="mailto:johnchristianorozario@gmail.com"
+                  className="text-[#009270] underline decoration-[#009270]/40 underline-offset-4 hover:decoration-[#009270] font-medium break-all"
+                >
+                  johnchristianorozario@gmail.com
+                </a>
+                .
               </p>
             </section>
           </div>
         )}
 
-        <div className="pt-4">
+        <div className="pt-2">
           <a
             href="/"
             onClick={(e) => {
               e.preventDefault();
               navigateTo('home');
             }}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-[#06241B] text-[#FBF9F5] text-sm font-semibold hover:bg-[#00745A] transition-colors"
+            className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-lg bg-[#009270] text-white text-sm font-semibold hover:bg-[#007a5e] transition-colors"
           >
             <span>Return to FootBuzz</span>
             <ArrowRight className="w-4 h-4" />

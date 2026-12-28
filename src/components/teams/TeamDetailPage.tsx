@@ -60,8 +60,11 @@ export const TeamDetailPage: React.FC<{ teamId: string }> = ({ teamId }) => {
       <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-xs">
         <div className="flex items-center gap-5">
           <ClubCrest
+            teamId={team.id}
             name={team.name}
             code={team.code}
+            country={team.country}
+            crestUrl={team.crestUrl}
             primaryColor={team.primaryColor}
             secondaryColor={team.secondaryColor}
             size="xl"

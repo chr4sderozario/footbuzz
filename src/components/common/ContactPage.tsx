@@ -1,12 +1,11 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * Official Contact & Support page for FootBuzz.in.
- * Contains no fabricated personal contact details, addresses, or phone numbers.
+ * Contact page for FootBuzz.in.
  */
 
 import React from 'react';
-import { ArrowRight, HelpCircle, ShieldCheck, User } from 'lucide-react';
+import { ArrowRight, Mail } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { FOUNDER_CONFIG } from '../../data/founder';
 
@@ -14,81 +13,110 @@ export const ContactPage: React.FC = () => {
   const { navigateTo } = useApp();
 
   return (
-    <article className="bg-[#FBF9F5] text-[#1C1917] -mx-4 sm:-mx-6 lg:-mx-8 -mt-6 px-4 sm:px-6 lg:px-8 border-b border-stone-200">
-      <div className="max-w-4xl mx-auto py-16 sm:py-24 space-y-12">
-        <div className="space-y-4 border-b border-stone-300 pb-8">
-          <p className="text-xs font-mono uppercase tracking-[0.22em] text-[#00745A] font-semibold">
-            FootBuzz.in &middot; Support
-          </p>
-          <h1
-            className="text-4xl sm:text-5xl font-medium text-[#141918]"
-            style={{ fontFamily: "'Fraunces', Georgia, serif" }}
-          >
-            Contact &amp; Support
-          </h1>
-          <p className="text-[17px] leading-[1.78] text-stone-700 max-w-2xl">
-            FootBuzz is an independent football platform founded and developed by{' '}
-            <a
-              href="/founder"
-              onClick={(e) => {
-                e.preventDefault();
-                navigateTo('founder');
-              }}
-              className="underline decoration-[#00745A]/50 underline-offset-4 hover:text-[#00745A] font-medium"
-            >
-              {FOUNDER_CONFIG.fullName}
-            </a>
-            . No personal email address, phone number, or home address is published publicly on this page.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <section className="border border-stone-300 bg-[#F4F0E8] p-7 space-y-3">
-            <HelpCircle className="w-5 h-5 text-[#00745A]" />
-            <h2
-              className="text-xl font-medium text-[#141918]"
-              style={{ fontFamily: "'Fraunces', Georgia, serif" }}
-            >
-              Platform feedback &amp; data notes
-            </h2>
-            <p className="text-sm leading-relaxed text-stone-700">
-              Live fixture schedules, match statuses, and scores are retrieved directly from verified football data feeds. If a match or score appears delayed, please refresh the match centre after a few moments.
-            </p>
-          </section>
-
-          <section className="border border-stone-300 bg-[#F4F0E8] p-7 space-y-3">
-            <ShieldCheck className="w-5 h-5 text-[#00745A]" />
-            <h2
-              className="text-xl font-medium text-[#141918]"
-              style={{ fontFamily: "'Fraunces', Georgia, serif" }}
-            >
-              Privacy &amp; independent project notice
-            </h2>
-            <p className="text-sm leading-relaxed text-stone-700">
-              FootBuzz stores personal watchlist preferences locally in your browser. This page exists as the official FootBuzz contact and support hub while public contact channels are configured.
-            </p>
-          </section>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4 pt-4">
-          <a
-            href="/founder"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateTo('founder');
-            }}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-[#06241B] text-[#FBF9F5] text-sm font-semibold hover:bg-[#00745A] transition-colors"
-          >
-            <User className="w-4 h-4" />
-            <span>Read the Founder Story</span>
-          </a>
+    <article className="py-10 sm:py-14">
+      <div className="max-w-[720px] mx-auto space-y-8">
+        <nav aria-label="Breadcrumb" className="pb-4 border-b border-slate-200 flex items-center gap-2 text-xs text-slate-500">
           <a
             href="/"
             onClick={(e) => {
               e.preventDefault();
               navigateTo('home');
             }}
-            className="inline-flex items-center gap-2 px-6 py-3 border border-stone-400 text-[#141918] text-sm font-semibold hover:border-[#00745A] hover:text-[#00745A] transition-colors"
+            className="hover:text-[#009270] transition-colors"
+          >
+            FootBuzz
+          </a>
+          <span aria-hidden="true">/</span>
+          <span className="text-slate-900 font-medium">Contact</span>
+        </nav>
+
+        <header className="space-y-3">
+          <p className="text-xs font-medium text-[#009270]">
+            FootBuzz.in &middot; Updated 27 December 2026
+          </p>
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#009270]">
+            Contact FootBuzz
+          </h1>
+          <p className="text-base leading-7 text-slate-700">
+            FootBuzz is operated by {FOUNDER_CONFIG.fullName}, Kolkata, India. Use either email address below for feedback, data corrections, privacy requests, or general enquiries.
+          </p>
+        </header>
+
+        <div className="space-y-7 text-[15px] leading-7 text-slate-700">
+          <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+            <h2 className="text-xl font-semibold text-[#009270]">Email</h2>
+            <div className="flex flex-col gap-1">
+              <a
+                href="mailto:johnrozario@footbuzz.in"
+                className="inline-flex items-center gap-2.5 min-h-[44px] text-[#009270] underline decoration-[#009270]/40 underline-offset-4 hover:decoration-[#009270] font-medium break-all"
+              >
+                <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>johnrozario@footbuzz.in</span>
+              </a>
+              <a
+                href="mailto:johnchristianorozario@gmail.com"
+                className="inline-flex items-center gap-2.5 min-h-[44px] text-[#009270] underline decoration-[#009270]/40 underline-offset-4 hover:decoration-[#009270] font-medium break-all"
+              >
+                <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>johnchristianorozario@gmail.com</span>
+              </a>
+            </div>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-xl font-semibold text-[#009270]">What to include in your message</h2>
+            <ul className="list-disc pl-5 space-y-1.5">
+              <li>For fixture or score issues: the teams, competition name, match date, and page URL.</li>
+              <li>For bug reports: your device, browser, and a short description of what happened.</li>
+              <li>For privacy or account requests: the email associated with your FootBuzz account.</li>
+            </ul>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-xl font-semibold text-[#009270]">Related pages</h2>
+            <div className="flex flex-wrap gap-x-6 gap-y-1">
+              <a
+                href="/about"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('about');
+                }}
+                className="inline-flex items-center min-h-[44px] text-[#009270] underline decoration-[#009270]/40 underline-offset-4 hover:decoration-[#009270] font-medium"
+              >
+                About FootBuzz
+              </a>
+              <a
+                href="/privacy"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('privacy');
+                }}
+                className="inline-flex items-center min-h-[44px] text-[#009270] underline decoration-[#009270]/40 underline-offset-4 hover:decoration-[#009270] font-medium"
+              >
+                Privacy Policy
+              </a>
+              <a
+                href="/terms"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('terms');
+                }}
+                className="inline-flex items-center min-h-[44px] text-[#009270] underline decoration-[#009270]/40 underline-offset-4 hover:decoration-[#009270] font-medium"
+              >
+                Terms of Service
+              </a>
+            </div>
+          </section>
+        </div>
+
+        <div className="pt-2">
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateTo('home');
+            }}
+            className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-lg bg-[#009270] text-white text-sm font-semibold hover:bg-[#007a5e] transition-colors"
           >
             <span>Return to FootBuzz</span>
             <ArrowRight className="w-4 h-4" />

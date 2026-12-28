@@ -174,7 +174,11 @@ export function isNationalTeam(teamName: string, country?: string, isNational?: 
     return isNational;
   }
 
-  const nameLower = (teamName || '').toLowerCase().trim();
+  const nameLower = (teamName || '')
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   // If name contains any club indicator, it is definitely a club
   const hasClubKeyword = CLUB_KEYWORDS.some((kw) => {
@@ -191,9 +195,15 @@ export function isNationalTeam(teamName: string, country?: string, isNational?: 
     return true;
   }
 
-  // Common patterns like "India Men", "Brazil National Team"
+  // Common patterns like "India Men", "Brazil National Team", "Brazil National Football Team"
   for (const countryKey of Object.keys(COUNTRY_FLAG_MAP)) {
-    if (nameLower === countryKey || nameLower === `${countryKey} national team` || nameLower === `${countryKey} men` || nameLower === `${countryKey} women`) {
+    if (
+      nameLower === countryKey ||
+      nameLower === `${countryKey} national team` ||
+      nameLower === `${countryKey} national football team` ||
+      nameLower === `${countryKey} men` ||
+      nameLower === `${countryKey} women`
+    ) {
       return true;
     }
   }
@@ -207,7 +217,9 @@ export function isNationalTeam(teamName: string, country?: string, isNational?: 
 export function getCountryFlag(countryOrTeamName: string): { code: string; emoji: string; flagUrl: string } | null {
   const norm = (countryOrTeamName || '')
     .toLowerCase()
-    .replace(/\b(national team|men|women|u23|u20|u17)\b/g, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\b(national football team|national team|men|women|u23|u20|u17)\b/g, '')
+    .replace(/\s+/g, ' ')
     .trim();
 
   const found = COUNTRY_FLAG_MAP[norm];

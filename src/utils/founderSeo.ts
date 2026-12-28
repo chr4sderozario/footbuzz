@@ -35,9 +35,9 @@ export const ACKNOWLEDGEMENTS_SEO = {
 } as const;
 
 export const CONTACT_SEO = {
-  title: 'Contact & Support — FootBuzz',
+  title: 'Contact — FootBuzz',
   description:
-    'Official support and information page for FootBuzz.in — Everything Football. One Place.',
+    'Contact FootBuzz and operator John Christiano Rozario in Kolkata, India for feedback, data corrections, or privacy requests.',
   canonical: 'https://footbuzz.in/contact',
   ogType: 'website',
   image: 'https://footbuzz.in/favicon.png',
@@ -46,7 +46,7 @@ export const CONTACT_SEO = {
 export const PRIVACY_SEO = {
   title: 'Privacy Policy — FootBuzz',
   description:
-    'How FootBuzz handles local preferences, optional authenticated accounts, cookies and third-party football data sources.',
+    'How FootBuzz handles local browser preferences, optional Firebase accounts, third-party football feeds, and user privacy requests.',
   canonical: 'https://footbuzz.in/privacy',
   ogType: 'website',
   image: 'https://footbuzz.in/favicon.png',
@@ -55,8 +55,17 @@ export const PRIVACY_SEO = {
 export const TERMS_SEO = {
   title: 'Terms of Service — FootBuzz',
   description:
-    'Terms of use and independent project notice for FootBuzz.in.',
+    'Terms of service governing use of FootBuzz, an independent football scores, fixtures, and news website operated from Kolkata, India.',
   canonical: 'https://footbuzz.in/terms',
+  ogType: 'website',
+  image: 'https://footbuzz.in/favicon.png',
+} as const;
+
+export const ABOUT_SEO = {
+  title: 'About FootBuzz — Independent Football Scores & Fixtures',
+  description:
+    'Learn what FootBuzz is, how live football scores and competitions are organized, and who operates the site in Kolkata, India.',
+  canonical: 'https://footbuzz.in/about',
   ogType: 'website',
   image: 'https://footbuzz.in/favicon.png',
 } as const;

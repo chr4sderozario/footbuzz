@@ -59,8 +59,11 @@ export const TeamsPage: React.FC = () => {
             >
               <div className="flex items-center justify-between">
                 <ClubCrest
+                  teamId={team.id}
                   name={team.name}
                   code={team.code}
+                  country={team.country}
+                  crestUrl={team.crestUrl}
                   primaryColor={team.primaryColor}
                   secondaryColor={team.secondaryColor}
                   size="lg"

@@ -8,6 +8,7 @@
 import React, { useEffect, useState } from 'react';
 import { Shield, Trophy, Globe } from 'lucide-react';
 import { isNationalTeam, getCountryFlag } from '../../utils/flagUtils';
+import { getOfficialClubLogo } from '../../utils/officialClubLogos';
 
 interface ClubCrestProps {
   code?: string;
@@ -43,10 +44,11 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
   className = '',
 }) => {
   const [imgError, setImgError] = useState(false);
+  const resolvedCrestUrl = crestUrl || getOfficialClubLogo(teamId, name);
 
   useEffect(() => {
     setImgError(false);
-  }, [crestUrl, name]);
+  }, [resolvedCrestUrl, name]);
 
   const sizeMap = {
     xs: 'w-5 h-5 text-[9px]',
@@ -81,6 +83,7 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
         <img
           src={countryFlag.flagUrl}
           alt={`${name} flag`}
+          referrerPolicy="no-referrer"
           onError={() => {
             setImgError(true);
             logMissingLogoDev(name, teamId, 'broken-flag');
@@ -92,16 +95,17 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
     );
   }
 
-  // 2. CLUB: Real club crest from verified provider URL only
-  if (crestUrl && !imgError) {
+  // 2. CLUB: Real club crest from verified provider URL or official registry only
+  if (resolvedCrestUrl && !imgError) {
     return (
       <div
         className={`relative inline-flex items-center justify-center shrink-0 overflow-hidden ${sizeMap[size]} ${className}`}
         title={name}
       >
         <img
-          src={crestUrl}
+          src={resolvedCrestUrl}
           alt={name}
+          referrerPolicy="no-referrer"
           onError={() => {
             setImgError(true);
             logMissingLogoDev(name, teamId, 'broken');
@@ -113,7 +117,7 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
     );
   }
 
-  if (!crestUrl && !isNationalEntity) {
+  if (!resolvedCrestUrl && !isNationalEntity) {
     logMissingLogoDev(name, teamId, 'missing');
   }
 

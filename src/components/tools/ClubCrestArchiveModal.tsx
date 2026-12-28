@@ -78,6 +78,7 @@ export const ClubCrestArchiveModal: React.FC<ClubCrestArchiveModalProps> = ({ is
             >
               <div className="w-16 h-16 rounded-2xl bg-slate-50 p-2 flex items-center justify-center border border-slate-100 group-hover:scale-105 transition-transform shadow-2xs">
                 <ClubCrest
+                  teamId={club.id}
                   name={club.name}
                   code={club.code}
                   crestUrl={club.crestUrl}

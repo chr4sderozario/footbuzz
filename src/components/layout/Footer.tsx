@@ -1,7 +1,7 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * FootBuzz.in — Founded and developed by John Christiano Rozario (2026).
+ * FootBuzz.in — Operated by John Christiano Rozario, Kolkata, India.
  * Compact, professional global footer consistent across all pages.
  */
 
@@ -13,12 +13,12 @@ export const Footer: React.FC = () => {
   const { navigateTo } = useApp();
 
   const footerLinks = [
-    { label: 'About FootBuzz', href: '/', tab: 'home' as const },
+    { label: 'About', href: '/about', tab: 'about' as const },
+    { label: 'Privacy', href: '/privacy', tab: 'privacy' as const },
+    { label: 'Terms', href: '/terms', tab: 'terms' as const },
+    { label: 'Contact', href: '/contact', tab: 'contact' as const },
     { label: 'About the Founder', href: '/founder', tab: 'founder' as const },
     { label: 'Acknowledgements', href: '/acknowledgements', tab: 'acknowledgements' as const },
-    { label: 'Contact', href: '/contact', tab: 'contact' as const },
-    { label: 'Privacy Policy', href: '/privacy', tab: 'privacy' as const },
-    { label: 'Terms of Service', href: '/terms', tab: 'terms' as const },
   ];
 
   return (
@@ -32,7 +32,7 @@ export const Footer: React.FC = () => {
                 e.preventDefault();
                 navigateTo('home');
               }}
-              className="font-display text-lg font-bold tracking-tight text-white hover:text-emerald-300 transition-colors inline-block"
+              className="font-display text-lg font-bold tracking-tight text-white hover:text-emerald-300 transition-colors inline-flex items-center min-h-[44px] md:min-h-0"
             >
               Foot<span className="text-emerald-400">Buzz</span>
             </a>
@@ -43,7 +43,7 @@ export const Footer: React.FC = () => {
 
           <nav
             aria-label="Footer navigation"
-            className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-medium text-slate-300"
+            className="flex flex-wrap items-center gap-x-6 gap-y-1 md:gap-y-2.5 text-xs font-medium text-slate-300"
           >
             {footerLinks.map((link) => (
               <a
@@ -53,7 +53,7 @@ export const Footer: React.FC = () => {
                   e.preventDefault();
                   navigateTo(link.tab);
                 }}
-                className="hover:text-emerald-400 transition-colors whitespace-nowrap"
+                className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-emerald-400 transition-colors whitespace-nowrap"
               >
                 {link.label}
               </a>
@@ -63,19 +63,18 @@ export const Footer: React.FC = () => {
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-400">
           <p>
-            <strong className="font-semibold text-slate-200">
-              Founded &amp; Developed by{' '}
-              <a
-                href="/founder"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigateTo('founder');
-                }}
-                className="text-emerald-400 hover:text-emerald-300 underline decoration-emerald-400/40 underline-offset-4 transition-colors"
-              >
-                {FOUNDER_CONFIG.fullName}
-              </a>
-            </strong>
+            FootBuzz is operated by{' '}
+            <a
+              href="/founder"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateTo('founder');
+              }}
+              className="font-semibold text-slate-200 hover:text-emerald-300 underline decoration-emerald-400/40 underline-offset-4 transition-colors"
+            >
+              {FOUNDER_CONFIG.fullName}
+            </a>
+            , Kolkata, India.
           </p>
 
           <p className="text-slate-400">&copy; 2026 FootBuzz. All rights reserved.</p>
