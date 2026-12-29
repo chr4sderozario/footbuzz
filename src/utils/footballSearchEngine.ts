@@ -928,9 +928,14 @@ export function resolveTeamFromPhrase(
         continue;
       }
 
-      // Multi-word token-by-token fuzzy match (only when token counts align reasonably)
+      // Multi-word token-by-token fuzzy match (only when no exact alias match has been found)
       const aliasTokens = aNorm.split(' ').filter(Boolean);
-      if (queryTokens.length >= 2 && aliasTokens.length >= 2 && queryTokens.length <= aliasTokens.length) {
+      if (
+        score < 100 &&
+        queryTokens.length >= 2 &&
+        aliasTokens.length >= 2 &&
+        queryTokens.length <= aliasTokens.length
+      ) {
         const allMatch = queryTokens.every((qt) => aliasTokens.some((at) => tokenFuzzyMatch(qt, at)));
         if (allMatch) {
           score = Math.max(score, 82);

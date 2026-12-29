@@ -12,10 +12,16 @@
 - [x] Search debounce, stale-request guard, and recent searches with clear button
 - [x] React `ErrorBoundary` and football-themed 404 `NotFoundPage`
 - [x] Categorized feedback / issue reporting via `mailto:johnrozario@footbuzz.in`
-- [x] Inactive sandbox `FootBuzz Plus` upsells, `<AdSlot>` renders, and AdSense script tag removed for ad-free Public Beta
+- [x] Inactive sandbox `FootBuzz Plus` upsells, `<AdSlot>` renders, orphaned `src/components/common/AdSlot.tsx`, and AdSense script tag removed for ad-free Public Beta
+- [x] Universal Intelligent Football Search Engine (`src/utils/footballSearchEngine.ts`, `src/server/universalSearchService.ts`, `GlobalSearchBar.tsx`, `SearchPage.tsx`, `/api/search`) with strict both-team H2H matching, exact Damerau-Levenshtein typo tolerance, alias/rivalry registries, URL `?q=...` sync, and privacy-scoped history
+- [x] `Mohun Bagan` exact-alias match no longer emits false typo suggestion
+- [x] `public/robots.txt` updated with `/about`, `/contact`, `/privacy`, and `/terms` matching `public/sitemap.xml`
 - [x] `/api/debug` gated in production in both `api/debug.ts` and `server.ts`
+- [x] Automated search regression suite (`scripts/test-search-engine.ts`): **30/30 passed**
+- [x] Automated core regression suite (`scripts/test-core-regressions.ts`): **34/34 passed**
 - [x] `tsc --noEmit` (`lint_applet`) passed with 0 errors
 - [x] Production Vite build (`compile_applet`) succeeded
+- [x] Final audit report & handover document created (`BETA_1_AUDIT_REPORT.md`)
 
 ## Required External / Console Verification (Owner Action)
 - [ ] **Firebase Console → Authentication → Settings → Authorized domains**: Confirm `footbuzz.in` AND `www.footbuzz.in` (and Vercel preview domains if used) are added.

@@ -2,6 +2,10 @@ User-agent: *
 Allow: /
 Allow: /founder
 Allow: /acknowledgements
+Allow: /about
+Allow: /contact
+Allow: /privacy
+Allow: /terms
 Allow: /favicon.png
 Allow: /favicon-48x48.png
 Allow: /favicon-512x512.png
