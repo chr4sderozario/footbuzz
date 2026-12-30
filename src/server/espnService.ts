@@ -347,46 +347,105 @@ export function parseEspnEvent(
 /**
  * Fetches real ESPN scoreboard events for a specific date and league.
  */
+interface CacheEntry<T> {
+  value: T;
+  expiresAt: number;
+}
+
+const providerMatchesCache = new Map<string, CacheEntry<Match[]>>();
+const multiLeagueCache = new Map<string, CacheEntry<Match[]>>();
+const teamScheduleCache = new Map<string, CacheEntry<Match[]>>();
+const espnTeamSearchCache = new Map<string, CacheEntry<any[]>>();
+const espnPlayerSearchCache = new Map<string, CacheEntry<any[]>>();
+const inflightRequests = new Map<string, Promise<any>>();
+
+function readCache<T>(map: Map<string, CacheEntry<T>>, key: string): T | null {
+  const hit = map.get(key);
+  if (!hit) return null;
+  if (Date.now() < hit.expiresAt) return hit.value;
+  map.delete(key);
+  return null;
+}
+
+function writeCache<T>(map: Map<string, CacheEntry<T>>, key: string, value: T, ttlMs: number, maxEntries = 200): void {
+  if (map.size >= maxEntries) {
+    const oldest = map.keys().next().value;
+    if (oldest) map.delete(oldest);
+  }
+  map.set(key, { value, expiresAt: Date.now() + ttlMs });
+}
+
+function coalesce<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const existing = inflightRequests.get(key);
+  if (existing) return existing as Promise<T>;
+  const promise = fn().finally(() => {
+    inflightRequests.delete(key);
+  });
+  inflightRequests.set(key, promise);
+  return promise;
+}
+
+const ESPN_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (FootBuzz Football Platform)',
+  Accept: 'application/json',
+};
+
+async function fetchEspnEndpoint(apiPath: string): Promise<Response> {
+  const webUrl = `https://site.web.api.espn.com${apiPath}`;
+  try {
+    const res = await fetch(webUrl, { headers: ESPN_HEADERS });
+    if (res.ok) return res;
+  } catch {
+    // Fall through to legacy host
+  }
+  return fetch(`https://site.api.espn.com${apiPath}`, { headers: ESPN_HEADERS });
+}
+
 export async function fetchEspnProviderMatches(dateStr: string, leagueSlug: string = 'all'): Promise<Match[]> {
   const dateCompact = dateStr.replace(/-/g, '');
-  const matches: Match[] = [];
-  const seenMatchIds = new Set<string>();
+  const slugPath = leagueSlug && leagueSlug !== 'all' ? leagueSlug : 'all';
+  const cacheKey = `${dateCompact}|${slugPath}`;
+  const cached = readCache(providerMatchesCache, cacheKey);
+  if (cached) return cached;
 
-  try {
-    const slugPath = leagueSlug && leagueSlug !== 'all' ? leagueSlug : 'all';
-    const espnUrl = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slugPath}/scoreboard?dates=${dateCompact}`;
-    const res = await fetch(espnUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (FootBuzz Football Platform)',
-        Accept: 'application/json',
-      },
-    });
+  return coalesce(`pm:${cacheKey}`, async () => {
+    const matches: Match[] = [];
+    const seenMatchIds = new Set<string>();
+    let ok = false;
 
-    if (res.ok) {
-      const data = await res.json();
-      const firstLeague = Array.isArray(data.leagues) ? data.leagues[0] : undefined;
-      const leagueMeta: EspnLeagueMeta = {
-        id: firstLeague?.id ? String(firstLeague.id) : undefined,
-        slug: firstLeague?.slug || (slugPath !== 'all' ? slugPath : undefined),
-        name: firstLeague?.name || undefined,
-        emblem: firstLeague?.logos?.[0]?.href || undefined,
-        gender: firstLeague?.gender || undefined,
-      };
-      if (Array.isArray(data.events)) {
-        for (const ev of data.events) {
-          const match = parseEspnEvent(ev, dateStr, leagueMeta);
-          if (match && !seenMatchIds.has(match.id) && isValidEspnMatch(match)) {
-            seenMatchIds.add(match.id);
-            matches.push(match);
+    try {
+      const res = await fetchEspnEndpoint(`/apis/site/v2/sports/soccer/${slugPath}/scoreboard?dates=${dateCompact}`);
+
+      if (res.ok) {
+        ok = true;
+        const data = await res.json();
+        const firstLeague = Array.isArray(data.leagues) ? data.leagues[0] : undefined;
+        const leagueMeta: EspnLeagueMeta = {
+          id: firstLeague?.id ? String(firstLeague.id) : undefined,
+          slug: firstLeague?.slug || (slugPath !== 'all' ? slugPath : undefined),
+          name: firstLeague?.name || undefined,
+          emblem: firstLeague?.logos?.[0]?.href || undefined,
+          gender: firstLeague?.gender || undefined,
+        };
+        if (Array.isArray(data.events)) {
+          for (const ev of data.events) {
+            const match = parseEspnEvent(ev, dateStr, leagueMeta);
+            if (match && !seenMatchIds.has(match.id) && isValidEspnMatch(match)) {
+              seenMatchIds.add(match.id);
+              matches.push(match);
+            }
           }
         }
       }
+    } catch (err) {
+      console.error('ESPN Provider Fetch Error:', err);
     }
-  } catch (err) {
-    console.error('ESPN Provider Fetch Error:', err);
-  }
 
-  return matches;
+    if (ok) {
+      writeCache(providerMatchesCache, cacheKey, matches, matches.length > 0 ? 120_000 : 30_000, 180);
+    }
+    return matches;
+  });
 }
 
 /**
@@ -395,44 +454,50 @@ export async function fetchEspnProviderMatches(dateStr: string, leagueSlug: stri
  */
 export async function fetchEspnMultiLeagueMatches(dateStr: string): Promise<Match[]> {
   const targetDate = dateStr || new Date().toISOString().split('T')[0];
-  const dateObj = new Date(targetDate);
-  const yesterdayObj = new Date(dateObj);
-  yesterdayObj.setDate(yesterdayObj.getDate() - 1);
-  const yesterdayStr = yesterdayObj.toISOString().split('T')[0];
+  const cached = readCache(multiLeagueCache, targetDate);
+  if (cached) return cached;
 
-  const leagueSlugs = [
-    'all',
-    'eng.1',
-    'esp.1',
-    'uefa.champions',
-    'ind.1',
-    'ger.1',
-    'ita.1',
-    'fra.1',
-    'fifa.friendly',
-    'eng.w.1',
-    'usa.nwsl',
-    'esp.w.1',
-    'uefa.wchampions',
-    'fifa.wwc',
-    'fifa.u20',
-  ];
+  return coalesce(`ml:${targetDate}`, async () => {
+    const dateObj = new Date(targetDate);
+    const yesterdayObj = new Date(dateObj);
+    yesterdayObj.setDate(yesterdayObj.getDate() - 1);
+    const yesterdayStr = yesterdayObj.toISOString().split('T')[0];
 
-  const [todayResults, yesterdayResults] = await Promise.all([
-    Promise.all(leagueSlugs.map((slug) => fetchEspnProviderMatches(targetDate, slug))),
-    Promise.all(['all', 'fifa.friendly', 'ind.1', 'eng.w.1', 'usa.nwsl'].map((slug) => fetchEspnProviderMatches(yesterdayStr, slug))),
-  ]);
+    const leagueSlugs = [
+      'all',
+      'eng.1',
+      'esp.1',
+      'uefa.champions',
+      'ind.1',
+      'ger.1',
+      'ita.1',
+      'fra.1',
+      'eng.w.1',
+      'usa.nwsl',
+      'esp.w.1',
+      'uefa.wchampions',
+    ];
 
-  const combined: Match[] = [];
-  for (const list of [...todayResults, ...yesterdayResults]) {
-    for (const m of list) {
-      if (isValidEspnMatch(m)) {
-        combined.push(m);
+    const [todayResults, yesterdayResults] = await Promise.all([
+      Promise.all(leagueSlugs.map((slug) => fetchEspnProviderMatches(targetDate, slug))),
+      Promise.all(['all', 'ind.1', 'eng.w.1'].map((slug) => fetchEspnProviderMatches(yesterdayStr, slug))),
+    ]);
+
+    const combined: Match[] = [];
+    for (const list of [...todayResults, ...yesterdayResults]) {
+      for (const m of list) {
+        if (isValidEspnMatch(m)) {
+          combined.push(m);
+        }
       }
     }
-  }
 
-  return deduplicateMatches(combined);
+    const deduped = deduplicateMatches(combined);
+    if (deduped.length > 0) {
+      writeCache(multiLeagueCache, targetDate, deduped, 120_000, 40);
+    }
+    return deduped;
+  });
 }
 
 /**
@@ -442,13 +507,7 @@ export async function fetchEspnMultiLeagueMatches(dateStr: string): Promise<Matc
 export async function fetchEspnEventSummary(eventId: string): Promise<Match | null> {
   const numericId = eventId.replace(/^(espn-|fd-)/, '');
   try {
-    const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${numericId}`;
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (FootBuzz Football Platform)',
-        Accept: 'application/json',
-      },
-    });
+    const res = await fetchEspnEndpoint(`/apis/site/v2/sports/soccer/all/summary?event=${numericId}`);
 
     if (res.ok) {
       const data = await res.json();
@@ -509,146 +568,183 @@ const KNOWN_FOOTBALL_ENTITIES: Array<{ id: string; name: string; aliases: string
   { id: '111', name: 'Juventus', aliases: ['juventus', 'juve'], country: 'Italy', isNational: false, logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/111.png' },
   { id: '110', name: 'Inter Milan', aliases: ['inter milan', 'inter'], country: 'Italy', isNational: false, logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/110.png' },
   { id: '103', name: 'AC Milan', aliases: ['ac milan', 'milan'], country: 'Italy', isNational: false, logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/103.png' },
+  { id: '367', name: 'Tottenham Hotspur', aliases: ['tottenham', 'tottenham hotspur', 'spurs'], country: 'England', isNational: false, logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/367.png' },
+  { id: '368', name: 'Everton', aliases: ['everton'], country: 'England', isNational: false, logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/368.png' },
+  { id: '380', name: 'Wolverhampton Wanderers', aliases: ['wolverhampton', 'wolves'], country: 'England', isNational: false, logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/380.png' },
+  { id: '331', name: 'Brighton & Hove Albion', aliases: ['brighton', 'brighton hove albion', 'seagulls'], country: 'England', isNational: false, logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/331.png' },
+  { id: '11420', name: 'RB Leipzig', aliases: ['rb leipzig', 'leipzig'], country: 'Germany', isNational: false, logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/11420.png' },
+  { id: '817', name: 'Al-Nassr', aliases: ['al nassr', 'al-nassr', 'alnassr'], country: 'Saudi Arabia', isNational: false, logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/817.png' },
+  { id: '256', name: 'Celtic', aliases: ['celtic', 'celtic fc'], country: 'Scotland', isNational: false, logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/256.png' },
+  { id: '20091', name: 'FC Barcelona Femení', aliases: ['barcelona women', 'barcelona femeni'], country: 'Spain', isNational: false, logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/20091.png' },
+  { id: '21128', name: 'Real Madrid Femenino', aliases: ['real madrid women', 'real madrid femenino'], country: 'Spain', isNational: false, logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/21128.png' },
+  { id: '19970', name: 'Chelsea FC Women', aliases: ['chelsea women'], country: 'England', isNational: false, logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/19970.png' },
+  { id: '19973', name: 'Arsenal Women FC', aliases: ['arsenal women'], country: 'England', isNational: false, logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/19973.png' },
 ];
 
 /**
- * Fetches real schedule events for a specific team and optional season.
+ * Fetches real schedule events for a specific team and optional season (5-min cached + coalesced).
  */
 export async function fetchEspnTeamSchedule(teamId: string, season?: string | number): Promise<Match[]> {
-  const cleanId = String(teamId).replace(/^(team-|espn-)/, '');
-  const seasonParam = season ? `?season=${season}` : '';
-  const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${cleanId}/schedule${seasonParam}`;
-  const matches: Match[] = [];
+  const cleanId = String(teamId).replace(/^(team-|espn-|wteam-)/, '');
+  const seasonKey = season ? String(season) : 'current';
+  const cacheKey = `${cleanId}|${seasonKey}`;
+  const cached = readCache(teamScheduleCache, cacheKey);
+  if (cached) return cached;
 
-  try {
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (FootBuzz Football Platform)',
-        Accept: 'application/json',
-      },
-    });
+  return coalesce(`sched:${cacheKey}`, async () => {
+    const seasonParam = season ? `?season=${season}` : '';
+    const matches: Match[] = [];
+    let ok = false;
 
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data.events)) {
-        for (const ev of data.events) {
-          const match = parseEspnEvent(ev);
-          if (match && isValidEspnMatch(match)) {
-            matches.push(match);
+    try {
+      const res = await fetchEspnEndpoint(`/apis/site/v2/sports/soccer/all/teams/${cleanId}/schedule${seasonParam}`);
+
+      if (res.ok) {
+        ok = true;
+        const data = await res.json();
+        if (Array.isArray(data.events)) {
+          for (const ev of data.events) {
+            const match = parseEspnEvent(ev);
+            if (match && isValidEspnMatch(match)) {
+              matches.push(match);
+            }
           }
         }
       }
+    } catch (err) {
+      console.error(`ESPN Team Schedule Fetch Error for ${teamId} (season: ${season}):`, err);
     }
-  } catch (err) {
-    console.error(`ESPN Team Schedule Fetch Error for ${teamId} (season: ${season}):`, err);
-  }
 
-  return matches;
+    if (ok) {
+      writeCache(teamScheduleCache, cacheKey, matches, matches.length > 0 ? 5 * 60_000 : 30_000, 250);
+    }
+    return matches;
+  });
 }
 
 /**
- * Searches ESPN for soccer teams
+ * Searches ESPN strictly for SOCCER teams (10-min cached, rejects NBA/NHL/NFL noise).
  */
 export async function searchEspnTeams(query: string): Promise<any[]> {
   const norm = normalizeSearchQuery(query);
-  const found: any[] = [];
-  const seenIds = new Set<string>();
+  if (!norm) return [];
+  const cached = readCache(espnTeamSearchCache, norm);
+  if (cached) return cached;
 
-  // 1. Check known entities
-  for (const ent of KNOWN_FOOTBALL_ENTITIES) {
-    if (ent.aliases.some((a) => norm.includes(a) || a.includes(norm))) {
-      seenIds.add(ent.id);
-      found.push({
-        id: `team-${ent.id}`,
-        numericId: ent.id,
-        name: ent.name,
-        shortName: ent.name,
-        code: ent.name.substring(0, 3).toUpperCase(),
-        crestUrl: ent.logo,
-        country: ent.country,
-        isNational: ent.isNational,
-      });
-    }
-  }
+  return coalesce(`tsearch:${norm}`, async () => {
+    const found: any[] = [];
+    const seenIds = new Set<string>();
 
-  // 2. Query ESPN Official Search API
-  try {
-    const searchUrl = `https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(query)}&type=team&sport=soccer`;
-    const res = await fetch(searchUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (FootBuzz Football Platform)',
-        Accept: 'application/json',
-      },
-    });
-
-    if (res.ok) {
-      const data = await res.json();
-      const items = data.results?.[0]?.contents || [];
-      for (const item of items) {
-        let numId = '';
-        if (item.uid && item.uid.includes('~t:')) {
-          numId = item.uid.split('~t:')[1];
-        } else if (item.image?.default) {
-          const m = item.image.default.match(/\/(\d+)\.png/);
-          if (m) numId = m[1];
-        } else if (item.id && /^\d+$/.test(item.id)) {
-          numId = item.id;
-        }
-
-        if (numId && !seenIds.has(numId)) {
-          seenIds.add(numId);
-          const isNat = isNationalTeam(item.displayName, item.subtitle);
-          found.push({
-            id: `team-${numId}`,
-            numericId: numId,
-            name: item.displayName,
-            shortName: item.displayName,
-            code: item.displayName.substring(0, 3).toUpperCase(),
-            crestUrl: item.image?.default,
-            country: item.subtitle || '',
-            isNational: isNat,
-          });
-        }
-      }
-    }
-  } catch (err) {
-    console.error('ESPN Team Search Error:', err);
-  }
-
-  return found;
-}
-
-/**
- * Searches ESPN for soccer players
- */
-export async function searchEspnPlayers(query: string): Promise<any[]> {
-  const players: any[] = [];
-  try {
-    const url = `https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(query)}&type=player&sport=soccer`;
-    const res = await fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (FootBuzz Football Platform)',
-        Accept: 'application/json',
-      },
-    });
-
-    if (res.ok) {
-      const data = await res.json();
-      const items = data.results?.[0]?.contents || [];
-      for (const p of items) {
-        players.push({
-          id: `player-${p.id}`,
-          name: p.displayName,
-          position: p.subtitle || 'Player',
-          photoUrl: p.image?.default,
-          currentTeamName: p.team?.displayName || 'Club',
+    // 1. Check known entities
+    for (const ent of KNOWN_FOOTBALL_ENTITIES) {
+      if (ent.aliases.some((a) => norm === a || norm.includes(a) || (norm.length >= 4 && a.includes(norm)))) {
+        seenIds.add(ent.id);
+        found.push({
+          id: `team-${ent.id}`,
+          numericId: ent.id,
+          name: ent.name,
+          shortName: ent.name,
+          code: ent.name.substring(0, 3).toUpperCase(),
+          crestUrl: ent.logo,
+          country: ent.country,
+          isNational: ent.isNational,
         });
       }
     }
-  } catch (err) {
-    console.error('ESPN Player Search Error:', err);
-  }
-  return players;
+
+    // 2. Query ESPN Official Search API — strictly require soccer UID prefix "s:600~t:"
+    let ok = false;
+    try {
+      const searchUrl = `https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(query)}&type=team&sport=soccer`;
+      const res = await fetch(searchUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (FootBuzz Football Platform)',
+          Accept: 'application/json',
+        },
+      });
+
+      if (res.ok) {
+        ok = true;
+        const data = await res.json();
+        const items = data.results?.[0]?.contents || [];
+        for (const item of items) {
+          const uid = String(item.uid || '');
+          if (!uid.startsWith('s:600~t:')) {
+            continue;
+          }
+          const numId = uid.split('~t:')[1];
+          if (numId && !seenIds.has(numId)) {
+            seenIds.add(numId);
+            const isNat = isNationalTeam(item.displayName, item.subtitle);
+            found.push({
+              id: `team-${numId}`,
+              numericId: numId,
+              name: item.displayName,
+              shortName: item.displayName,
+              code: item.displayName.substring(0, 3).toUpperCase(),
+              crestUrl: item.image?.default,
+              country: item.subtitle || '',
+              isNational: isNat,
+            });
+          }
+        }
+      }
+    } catch (err) {
+      console.error('ESPN Team Search Error:', err);
+    }
+
+    if (ok || found.length > 0) {
+      writeCache(espnTeamSearchCache, norm, found, 10 * 60_000, 200);
+    }
+    return found;
+  });
+}
+
+/**
+ * Searches ESPN for soccer players (10-min cached)
+ */
+export async function searchEspnPlayers(query: string): Promise<any[]> {
+  const norm = normalizeSearchQuery(query);
+  if (!norm) return [];
+  const cached = readCache(espnPlayerSearchCache, norm);
+  if (cached) return cached;
+
+  return coalesce(`psearch:${norm}`, async () => {
+    const players: any[] = [];
+    let ok = false;
+    try {
+      const url = `https://site.web.api.espn.com/apis/search/v2?query=${encodeURIComponent(query)}&type=player&sport=soccer`;
+      const res = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (FootBuzz Football Platform)',
+          Accept: 'application/json',
+        },
+      });
+
+      if (res.ok) {
+        ok = true;
+        const data = await res.json();
+        const items = data.results?.[0]?.contents || [];
+        for (const p of items) {
+          const uid = String(p.uid || '');
+          if (uid && !uid.startsWith('s:600~')) continue;
+          players.push({
+            id: `player-${p.id}`,
+            name: p.displayName,
+            position: p.subtitle || 'Player',
+            photoUrl: p.image?.default,
+            currentTeamName: p.team?.displayName || 'Club',
+          });
+        }
+      }
+    } catch (err) {
+      console.error('ESPN Player Search Error:', err);
+    }
+    if (ok) {
+      writeCache(espnPlayerSearchCache, norm, players, 10 * 60_000, 200);
+    }
+    return players;
+  });
 }
 
 /**

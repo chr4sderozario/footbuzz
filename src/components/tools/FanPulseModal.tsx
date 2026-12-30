@@ -42,26 +42,27 @@ export const FanPulseModal: React.FC<{ isOpen: boolean; onClose: () => void }> =
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-200">
-      <div className="relative w-full max-w-2xl rounded-3xl bg-white border border-slate-200 shadow-2xl text-slate-900 overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative w-full max-w-2xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl text-slate-900 dark:text-slate-100 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="bg-gradient-to-r from-orange-600 via-amber-600 to-rose-600 text-white p-6 relative shrink-0">
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 p-2 rounded-full bg-black/20 hover:bg-black/40 text-white transition-colors"
+            aria-label="Close fan pulse modal"
+            className="absolute top-4 right-4 p-2 rounded-full bg-black/20 hover:bg-black/40 text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
 
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-mono font-bold tracking-wide">
             <Flame className="w-3.5 h-3.5 fill-current text-yellow-300" />
-            <span>GLOBAL FAN SENTIMENT PULSE</span>
+            <span>PERSONAL MATCHDAY PICKS</span>
           </div>
 
           <h2 className="text-xl sm:text-2xl font-black font-display mt-2 text-white">
-            Fan Pulse & Crowd Sentiment Radar
+            Fan Pulse Matchday Predictor
           </h2>
           <p className="text-xs text-amber-100 mt-1">
-            Cast your vote on upcoming match outcomes and witness real-time global consensus.
+            Record your private matchday picks locally in this browser.
           </p>
         </div>
 
@@ -72,7 +73,7 @@ export const FanPulseModal: React.FC<{ isOpen: boolean; onClose: () => void }> =
             return (
               <div
                 key={m.id}
-                className="p-4 rounded-2xl bg-slate-50 border border-slate-200 hover:border-orange-400 transition-all space-y-3"
+                className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 hover:border-orange-400 transition-all space-y-3"
               >
                 <div className="flex items-center justify-between text-xs text-slate-500">
                   <span className="font-bold text-[#009270]">{m.competitionName}</span>

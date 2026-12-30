@@ -95,8 +95,33 @@ function isAccountPath(pathname: string): boolean {
   );
 }
 
+function parseEntityDeepLink(pathname: string): {
+  tab: NavTab;
+  matchId?: string;
+  teamId?: string;
+  playerId?: string;
+  competitionId?: string;
+} | null {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  const matchRes = clean.match(/^\/match\/([^/]+)$/i);
+  if (matchRes) return { tab: 'match-centre', matchId: decodeURIComponent(matchRes[1]) };
+  const teamRes = clean.match(/^\/team\/([^/]+)$/i);
+  if (teamRes) return { tab: 'team-detail', teamId: decodeURIComponent(teamRes[1]) };
+  const playerRes = clean.match(/^\/player\/([^/]+)$/i);
+  if (playerRes) return { tab: 'player-detail', playerId: decodeURIComponent(playerRes[1]) };
+  const leagueRes = clean.match(/^\/(?:league|competition)\/([^/]+)$/i);
+  if (leagueRes) return { tab: 'competition-detail', competitionId: decodeURIComponent(leagueRes[1]) };
+  return null;
+}
+
+function isEntityDeepLinkPath(pathname: string): boolean {
+  return parseEntityDeepLink(pathname) !== null;
+}
+
 function resolveTabFromPathname(pathname: string): NavTab {
   const clean = pathname.replace(/\/+$/, '') || '/';
+  const deep = parseEntityDeepLink(clean);
+  if (deep) return deep.tab;
   if (clean === '/' || clean === '/index.html' || clean === '/home') return 'home';
   if (clean === '/matches' || clean === '/live' || clean === '/scores') return 'matches';
   if (clean === '/news' || clean === '/lightning-news') return 'lightning-news';
@@ -428,10 +453,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     return 'profile';
   });
-  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
-  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
-  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
-  const [selectedCompetitionId, setSelectedCompetitionId] = useState<string | null>(null);
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? parseEntityDeepLink(window.location.pathname)?.matchId ?? null : null
+  );
+  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? parseEntityDeepLink(window.location.pathname)?.teamId ?? null : null
+  );
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? parseEntityDeepLink(window.location.pathname)?.playerId ?? null : null
+  );
+  const [selectedCompetitionId, setSelectedCompetitionId] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? parseEntityDeepLink(window.location.pathname)?.competitionId ?? null : null
+  );
   const [selectedConceptId, setSelectedConceptId] = useState<string | null>(null);
   const [compareMatchIds, setCompareMatchIds] = useState<[string, string] | null>(null);
   const [comparePlayerIds, setComparePlayerIds] = useState<[string, string] | null>(null);
@@ -738,6 +771,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const pathname = window.location.pathname;
       const tab = resolveTabFromPathname(pathname);
       setCurrentTab(tab);
+      const deep = parseEntityDeepLink(pathname);
+      if (deep?.matchId) setSelectedMatchId(deep.matchId);
+      if (deep?.teamId) setSelectedTeamId(deep.teamId);
+      if (deep?.playerId) setSelectedPlayerId(deep.playerId);
+      if (deep?.competitionId) setSelectedCompetitionId(deep.competitionId);
       if (isAccountPath(pathname)) {
         setAccountSectionState(resolveAccountSectionFromPathname(pathname));
       }
@@ -1111,6 +1149,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
           window.history.pushState({ tab, query: targetQ }, '', nextUrl);
         }
+      } else if (tab === 'match-centre' && (params?.matchId ?? selectedMatchId)) {
+        const id = String(params?.matchId ?? selectedMatchId);
+        const nextPath = `/match/${encodeURIComponent(id)}`;
+        if (currentClean !== nextPath) window.history.pushState({ tab, matchId: id }, '', nextPath);
+      } else if (tab === 'team-detail' && (params?.teamId ?? selectedTeamId)) {
+        const id = String(params?.teamId ?? selectedTeamId);
+        const nextPath = `/team/${encodeURIComponent(id)}`;
+        if (currentClean !== nextPath) window.history.pushState({ tab, teamId: id }, '', nextPath);
+      } else if (tab === 'player-detail' && (params?.playerId ?? selectedPlayerId)) {
+        const id = String(params?.playerId ?? selectedPlayerId);
+        const nextPath = `/player/${encodeURIComponent(id)}`;
+        if (currentClean !== nextPath) window.history.pushState({ tab, playerId: id }, '', nextPath);
+      } else if (tab === 'competition-detail' && (params?.competitionId ?? selectedCompetitionId)) {
+        const id = String(params?.competitionId ?? selectedCompetitionId);
+        const nextPath = `/league/${encodeURIComponent(id)}`;
+        if (currentClean !== nextPath) window.history.pushState({ tab, competitionId: id }, '', nextPath);
+      } else if (
+        tab === 'competitions' ||
+        tab === 'discover' ||
+        tab === 'matches' ||
+        tab === 'history' ||
+        tab === 'womens-football' ||
+        tab === 'tournament-countdowns'
+      ) {
+        const tabPaths: Record<string, string> = {
+          competitions: '/leagues',
+          discover: '/discover',
+          matches: '/matches',
+          history: '/history',
+          'womens-football': '/womens-football',
+          'tournament-countdowns': '/tournament-countdowns',
+        };
+        const nextPath = tabPaths[tab] || '/';
+        if (currentClean !== nextPath) window.history.pushState({ tab }, '', nextPath);
       } else if (
         tab === 'founder' ||
         tab === 'acknowledgements' ||
@@ -1123,7 +1195,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (currentClean !== nextPath) {
           window.history.pushState({ tab }, '', nextPath);
         }
-      } else if (isStandaloneEditorialPath(currentClean) || isAccountPath(currentClean) || currentClean === '/search') {
+      } else if (
+        isStandaloneEditorialPath(currentClean) ||
+        isAccountPath(currentClean) ||
+        isEntityDeepLinkPath(currentClean) ||
+        currentClean !== '/'
+      ) {
         window.history.pushState({ tab }, '', '/');
       }
     }

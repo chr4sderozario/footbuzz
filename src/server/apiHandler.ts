@@ -196,13 +196,15 @@ export async function fetchRealProviderMatches(dateStr: string): Promise<Match[]
     }
 
     // 2. Fetch official sports scoreboard feed
-    const espnUrl = `https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${dateCompact}`;
-    const res = await fetch(espnUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (FootBuzz Football Platform)',
-        Accept: 'application/json',
-      },
-    });
+    const espnHeaders = {
+      'User-Agent': 'Mozilla/5.0 (FootBuzz Football Platform)',
+      Accept: 'application/json',
+    };
+    const scoreboardPath = `/apis/site/v2/sports/soccer/all/scoreboard?dates=${dateCompact}`;
+    let res = await fetch(`https://site.web.api.espn.com${scoreboardPath}`, { headers: espnHeaders });
+    if (!res.ok) {
+      res = await fetch(`https://site.api.espn.com${scoreboardPath}`, { headers: espnHeaders });
+    }
 
     if (res.ok) {
       const data: any = await res.json();
@@ -240,13 +242,15 @@ export async function fetchRealMatchSummary(providerMatchId: string): Promise<an
   if (cached) return cached;
 
   try {
-    const summaryUrl = `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${cleanId}`;
-    const res = await fetch(summaryUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (FootBuzz Football Platform)',
-        Accept: 'application/json',
-      },
-    });
+    const espnHeaders = {
+      'User-Agent': 'Mozilla/5.0 (FootBuzz Football Platform)',
+      Accept: 'application/json',
+    };
+    const summaryPath = `/apis/site/v2/sports/soccer/all/summary?event=${cleanId}`;
+    let res = await fetch(`https://site.web.api.espn.com${summaryPath}`, { headers: espnHeaders });
+    if (!res.ok) {
+      res = await fetch(`https://site.api.espn.com${summaryPath}`, { headers: espnHeaders });
+    }
 
     if (res.ok) {
       const data = await res.json();

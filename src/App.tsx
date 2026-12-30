@@ -87,11 +87,29 @@ const MainContent: React.FC = () => {
     } else if (currentTab === 'not-found') {
       document.title = 'Page Not Found — FootBuzz';
       syncFounderJsonLd(false);
+    } else if (currentTab === 'match-centre') {
+      const m = selectedMatchId ? footballApi.getMatchById(selectedMatchId) : undefined;
+      document.title = m
+        ? `${m.homeTeam.name} vs ${m.awayTeam.name} — FootBuzz`
+        : 'Match Centre — FootBuzz';
+      syncFounderJsonLd(false);
+    } else if (currentTab === 'team-detail') {
+      const t = selectedTeamId ? footballApi.getTeamById(selectedTeamId) : undefined;
+      document.title = t ? `${t.name} — Squad & Fixtures | FootBuzz` : 'Club Profile — FootBuzz';
+      syncFounderJsonLd(false);
+    } else if (currentTab === 'player-detail') {
+      const p = selectedPlayerId ? footballApi.getPlayerById(selectedPlayerId) : undefined;
+      document.title = p ? `${p.name} — Stats & Career | FootBuzz` : 'Player Profile — FootBuzz';
+      syncFounderJsonLd(false);
+    } else if (currentTab === 'competition-detail') {
+      const c = selectedCompetitionId ? footballApi.getCompetitionById(selectedCompetitionId) : undefined;
+      document.title = c ? `${c.name} — Standings & Leaders | FootBuzz` : 'League Standings — FootBuzz';
+      syncFounderJsonLd(false);
     } else {
       applyClientSeo(HOME_SEO);
       syncFounderJsonLd(false);
     }
-  }, [currentTab]);
+  }, [currentTab, selectedMatchId, selectedTeamId, selectedPlayerId, selectedCompetitionId]);
 
   // Render view based on active navigation tab
   return (

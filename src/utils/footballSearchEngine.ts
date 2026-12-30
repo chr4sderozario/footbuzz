@@ -135,7 +135,7 @@ export const SEARCH_TEAM_REGISTRY: SearchEntityRef[] = [
     country: 'Spain',
     gender: 'MEN',
     crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/86.png',
-    aliases: ['real madrid', 'real madrid cf', 'real madrid club de futbol', 'rma', 'madrid', 'los blancos', 'real'],
+    aliases: ['real madrid', 'real madrid cf', 'real madrid club de futbol', 'rma', 'madrid', 'los blancos'],
     popularity: 100,
   },
   {
@@ -238,23 +238,75 @@ export const SEARCH_TEAM_REGISTRY: SearchEntityRef[] = [
   },
   {
     id: 'team-tottenham',
+    providerNumericId: '367',
     name: 'Tottenham Hotspur',
     shortName: 'Tottenham',
     code: 'TOT',
     country: 'England',
     gender: 'MEN',
+    crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/367.png',
     aliases: ['tottenham hotspur', 'tottenham', 'spurs', 'thfc', 'tot'],
     popularity: 84,
   },
   {
     id: 'team-everton',
+    providerNumericId: '368',
     name: 'Everton',
     shortName: 'Everton',
     code: 'EVE',
     country: 'England',
     gender: 'MEN',
+    crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/368.png',
     aliases: ['everton', 'everton fc', 'efc', 'toffees'],
     popularity: 72,
+  },
+  {
+    id: 'team-wolves',
+    providerNumericId: '380',
+    name: 'Wolverhampton Wanderers',
+    shortName: 'Wolves',
+    code: 'WOL',
+    country: 'England',
+    gender: 'MEN',
+    crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/380.png',
+    aliases: ['wolverhampton wanderers', 'wolverhampton', 'wolves', 'wwfc', 'wol'],
+    popularity: 71,
+  },
+  {
+    id: 'team-brighton',
+    providerNumericId: '331',
+    name: 'Brighton & Hove Albion',
+    shortName: 'Brighton',
+    code: 'BHA',
+    country: 'England',
+    gender: 'MEN',
+    crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/331.png',
+    aliases: ['brighton & hove albion', 'brighton and hove albion', 'brighton hove albion', 'brighton', 'bha', 'bhafc', 'seagulls'],
+    popularity: 70,
+  },
+  {
+    id: 'team-leipzig',
+    providerNumericId: '11420',
+    name: 'RB Leipzig',
+    shortName: 'RB Leipzig',
+    code: 'RBL',
+    country: 'Germany',
+    gender: 'MEN',
+    crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/11420.png',
+    aliases: ['rb leipzig', 'rasenballsport leipzig', 'leipzig', 'rbl'],
+    popularity: 74,
+  },
+  {
+    id: 'team-alnassr',
+    providerNumericId: '817',
+    name: 'Al-Nassr',
+    shortName: 'Al-Nassr',
+    code: 'ALN',
+    country: 'Saudi Arabia',
+    gender: 'MEN',
+    crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/817.png',
+    aliases: ['al-nassr', 'al nassr', 'alnassr', 'al-nassr fc'],
+    popularity: 80,
   },
 
   // --- Bundesliga / Serie A / Ligue 1 / Scottish (Men) ---
@@ -344,11 +396,13 @@ export const SEARCH_TEAM_REGISTRY: SearchEntityRef[] = [
   },
   {
     id: 'team-celtic',
+    providerNumericId: '256',
     name: 'Celtic',
     shortName: 'Celtic',
     code: 'CEL',
     country: 'Scotland',
     gender: 'MEN',
+    crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/256.png',
     aliases: ['celtic', 'celtic fc'],
     popularity: 70,
   },
@@ -569,35 +623,50 @@ export const SEARCH_TEAM_REGISTRY: SearchEntityRef[] = [
   // --- Women's Teams (STRICTLY DISTINCT FROM MEN'S TEAMS) ---
   {
     id: 'wteam-barca',
+    providerNumericId: '20091',
     name: 'FC Barcelona Femení',
     shortName: 'Barcelona Women',
     code: 'FCB',
     country: 'Spain',
     gender: 'WOMEN',
-    crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/83.png',
-    aliases: ['barcelona women', 'fc barcelona femeni', 'barca femeni', 'barcelona femeni', 'barca women', 'fc barcelona women'],
+    crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/20091.png',
+    aliases: ['barcelona women', 'fc barcelona femeni', 'barca femeni', 'barcelona femeni', 'barca women', 'fc barcelona women', 'barcelona'],
     popularity: 84,
   },
   {
+    id: 'wteam-realmadrid',
+    providerNumericId: '21128',
+    name: 'Real Madrid Femenino',
+    shortName: 'Real Madrid Women',
+    code: 'RMA',
+    country: 'Spain',
+    gender: 'WOMEN',
+    crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/21128.png',
+    aliases: ['real madrid women', 'real madrid femenino', 'real madrid w', 'rm femenino'],
+    popularity: 82,
+  },
+  {
     id: 'wteam-chelsea',
+    providerNumericId: '19970',
     name: 'Chelsea FC Women',
     shortName: 'Chelsea Women',
     code: 'CHE',
     country: 'England',
     gender: 'WOMEN',
-    crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/363.png',
-    aliases: ['chelsea women', 'chelsea fc women', 'chelsea w'],
+    crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/19970.png',
+    aliases: ['chelsea women', 'chelsea fc women', 'chelsea w', 'chelsea'],
     popularity: 80,
   },
   {
     id: 'wteam-arsenal',
+    providerNumericId: '19973',
     name: 'Arsenal Women FC',
     shortName: 'Arsenal Women',
     code: 'ARS',
     country: 'England',
     gender: 'WOMEN',
-    crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/359.png',
-    aliases: ['arsenal women', 'arsenal women fc', 'arsenal w'],
+    crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/19973.png',
+    aliases: ['arsenal women', 'arsenal women fc', 'arsenal w', 'arsenal'],
     popularity: 79,
   },
   {
@@ -1383,35 +1452,73 @@ export function getSuggestedOpponentsForTeam(teamId: string): SearchEntityRef[] 
 // 9. EXACT MATCHUP & ENTITY MATCHING HELPERS
 // =========================================================================
 
+const GENERIC_TEAM_ALIASES = new Set([
+  'real',
+  'madrid',
+  'city',
+  'united',
+  'villa',
+  'inter',
+  'athletic',
+  'atletico',
+  'sporting',
+  'milan',
+  'paris',
+  'rovers',
+  'wanderers',
+  'town',
+  'club',
+  'fc',
+  'sc',
+  'ac',
+  'cf',
+]);
+
+function hasWordBoundaryMatch(haystack: string, needle: string): boolean {
+  if (!haystack || !needle) return false;
+  if (haystack === needle) return true;
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|\\s)${escaped}(?:$|\\s)`).test(haystack);
+}
+
 function teamMatchesEntity(
   matchTeam: { id?: string; name?: string; shortName?: string; code?: string },
   entity: SearchEntityRef
 ): boolean {
-  const cleanMatchId = String(matchTeam.id || '').replace(/^(team-|espn-)/, '');
-  const cleanEntityId = String(entity.id || '').replace(/^(team-|espn-)/, '');
+  const cleanMatchId = String(matchTeam.id || '').replace(/^(team-|espn-|wteam-)/, '');
+  const cleanEntityId = String(entity.id || '').replace(/^(team-|espn-|wteam-)/, '');
+  const matchIsNumeric = /^\d+$/.test(cleanMatchId);
 
+  // Authoritative ESPN numeric ID check: if both sides carry real numeric IDs,
+  // trust them strictly and NEVER fall through to loose substring matching!
+  if (entity.providerNumericId && matchIsNumeric) {
+    return cleanMatchId === entity.providerNumericId;
+  }
   if (entity.providerNumericId && cleanMatchId === entity.providerNumericId) {
     return true;
   }
-  if (cleanMatchId && cleanMatchId === cleanEntityId) {
+  if (cleanMatchId && !matchIsNumeric && cleanMatchId === cleanEntityId) {
     return true;
   }
 
   const mName = normalizeStrictKey(`${matchTeam.name || ''} ${matchTeam.shortName || ''}`);
   if (!mName) return false;
 
-  // Enforce strict gender separation for women's teams vs men's teams
-  const matchIsWomen = /\b(women|woman|femeni|feminin|ladies|\bw\b)\b/i.test(mName);
+  // Enforce strict gender separation for women's teams vs men's teams on name fallback
+  const matchIsWomen = /\b(women|woman|femeni|feminin|femenino|ladies|\bw\b)\b/i.test(mName);
   if (entity.gender === 'WOMEN' && !matchIsWomen) return false;
   if (entity.gender === 'MEN' && matchIsWomen) return false;
 
   const entityNormName = normalizeStrictKey(entity.name);
-  if (mName === entityNormName || mName.includes(entityNormName) || entityNormName.includes(mName)) {
-    return true;
-  }
+  const mOnlyName = normalizeStrictKey(matchTeam.name || '');
+  if (mOnlyName && mOnlyName === entityNormName) return true;
+  if (hasWordBoundaryMatch(mName, entityNormName)) return true;
+
   return entity.aliases.some((alias) => {
     const aNorm = normalizeStrictKey(alias);
-    return aNorm.length >= 4 && (mName === aNorm || mName.includes(aNorm));
+    if (aNorm.length < 4) return false;
+    if (GENERIC_TEAM_ALIASES.has(aNorm)) return false;
+    return mOnlyName === aNorm || hasWordBoundaryMatch(mOnlyName || mName, aNorm);
   });
 }
 

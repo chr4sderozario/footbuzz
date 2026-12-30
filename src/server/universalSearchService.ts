@@ -36,6 +36,7 @@ import {
   WSL_STANDINGS_2026,
 } from '../data/womensFootball.js';
 import { OFFICIAL_PROVIDER_COMPETITIONS } from '../services/espnCompetitionService.js';
+import { fetchLeagueStandingsAndLeaders, resolveEspnLeagueSlug } from './standingsService.js';
 import { deduplicateMatches, reclassifyMatch } from '../utils/footballClassification.js';
 import {
   SEARCH_TEAM_REGISTRY,
@@ -334,7 +335,7 @@ function resolveStandingsForQuery(parsed: ParsedFootballQuery): SearchStandingRe
       gender: 'MEN',
       sourceNote: 'Live standings table is available on the competition hub; partial rows are not fabricated in search.',
       rows: [],
-      destinationUrl: `/competitions`,
+      destinationUrl: `/league/${encodeURIComponent(resolveEspnLeagueSlug(parsed.matchedCompetition.id) || parsed.matchedCompetition.id)}`,
     });
   }
 
@@ -536,15 +537,35 @@ export async function runUniversalSearch(
           }
 
           const numericA = resolvedA?.providerNumericId;
-          if (numericA) {
+          const numericB = resolvedB?.providerNumericId;
+          const primaryNumeric = numericA || numericB;
+          if (primaryNumeric) {
             const seasons = parsed.year ? [String(parsed.year), ''] : ['', '2025', '2024'];
             const schedResults = await Promise.all(
-              seasons.map((s) => withTimeout(fetchEspnTeamSchedule(numericA, s || undefined), 4000, []))
+              seasons.map((s) => withTimeout(fetchEspnTeamSchedule(primaryNumeric, s || undefined), 4000, []))
             );
             let gotAny = false;
+            const addedFromPrimary: Match[] = [];
             for (const list of schedResults) {
               if (list.length > 0) gotAny = true;
-              for (const m of list) candidateMatches.push(reclassifyMatch(m));
+              for (const m of list) {
+                const rc = reclassifyMatch(m);
+                addedFromPrimary.push(rc);
+                candidateMatches.push(rc);
+              }
+            }
+            // If primary returned no exact H2H matches and we also have a distinct numericB, try teamB's schedule once
+            if (
+              numericA &&
+              numericB &&
+              numericA !== numericB &&
+              resolvedA &&
+              resolvedB &&
+              !addedFromPrimary.some((m) => isExactMatchup(m, resolvedA!, resolvedB!))
+            ) {
+              const fallbackSched = await withTimeout(fetchEspnTeamSchedule(numericB), 4000, []);
+              if (fallbackSched.length > 0) gotAny = true;
+              for (const m of fallbackSched) candidateMatches.push(reclassifyMatch(m));
             }
             if (!gotAny && candidateMatches.length === HISTORICAL_VERIFIED_MATCHES.length) {
               providerUnavailable = true;
@@ -568,10 +589,16 @@ export async function runUniversalSearch(
     }
 
     // 3c. Scoreboard fetch for today/tomorrow/yesterday/live/general queries
+    // Skip redundant scoreboard bursts on resolved historical/two-team matchup queries!
     const targetDate = parsed.dateStr && /^\d{4}-\d{2}-\d{2}$/.test(parsed.dateStr)
       ? parsed.dateStr
       : getLocalDateString(0, tz);
-    if (!parsed.wantsHistorical) {
+    const shouldFetchScoreboard =
+      !parsed.wantsHistorical &&
+      !(parsed.isMatchup && parsed.teamA?.providerNumericId && parsed.teamB?.providerNumericId && !parsed.dateStr && parsed.statusFilter !== 'LIVE') &&
+      parsed.intent !== 'standings' &&
+      parsed.intent !== 'player';
+    if (shouldFetchScoreboard) {
       tasks.push(
         (async () => {
           const board = await withTimeout(fetchEspnMultiLeagueMatches(targetDate), 4000, []);
@@ -706,6 +733,39 @@ export async function runUniversalSearch(
 
   // 5. Standings & rivalries
   const standings = resolveStandingsForQuery(parsed);
+  if (!options.skipExternal && (parsed.wantsStandings || parsed.intent === 'standings') && parsed.matchedCompetition) {
+    const espnSlug = resolveEspnLeagueSlug(parsed.matchedCompetition.id);
+    if (espnSlug) {
+      const liveTable = await withTimeout(fetchLeagueStandingsAndLeaders(espnSlug), 4000, null);
+      if (liveTable && liveTable.rows.length > 0) {
+        const mappedRows = liveTable.rows.map((r) => ({
+          position: r.position,
+          team: r.teamName,
+          played: r.played,
+          won: r.won,
+          drawn: r.drawn,
+          lost: r.lost,
+          gf: r.goalsFor,
+          ga: r.goalsAgainst,
+          gd: r.goalDifference,
+          points: r.points,
+        }));
+        const existingIdx = standings.findIndex((s) => s.competitionId === parsed.matchedCompetition!.id || s.competitionId === espnSlug);
+        const liveEntry: SearchStandingResult = {
+          id: `standings-${espnSlug}`,
+          competitionId: espnSlug,
+          competitionName: liveTable.leagueName || parsed.matchedCompetition.name,
+          season: liveTable.season || parsed.season || String(parsed.year || new Date().getFullYear()),
+          gender: parsed.matchedCompetition.gender === 'WOMEN' ? 'WOMEN' : 'MEN',
+          sourceNote: 'Live ESPN Standings',
+          rows: mappedRows,
+          destinationUrl: `/league/${encodeURIComponent(espnSlug)}`,
+        };
+        if (existingIdx >= 0) standings[existingIdx] = liveEntry;
+        else standings.unshift(liveEntry);
+      }
+    }
+  }
   const rivalries = parsed.rivalry ? [parsed.rivalry] : [];
 
   // 6. Entity lists

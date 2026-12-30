@@ -44,6 +44,7 @@ import { PlayerCard } from '../players/PlayerCard';
 import { PlayerModal } from '../players/PlayerModal';
 import { TicketModal } from '../common/TicketModal';
 import { MatchShareModal } from './MatchShareModal';
+import { MatchQuickPoll } from './MatchQuickPoll';
 import { MatchVideosSection } from './MatchVideosSection';
 import { ComingSoonModal, ComingSoonFeatureType } from '../common/ComingSoonModal';
 import { PlayerAvatar } from '../common/PlayerAvatar';
@@ -79,7 +80,28 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<MatchTab>(match.status === 'SCHEDULED' ? 'overview' : 'commentary');
-  const [lineupViewMode, setLineupViewMode] = useState<'CARDS' | 'PITCH'>('CARDS');
+  const [lineupViewMode, setLineupViewMode] = useState<'CARDS' | 'PITCH'>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = window.localStorage.getItem('footbuzz_lineup_view');
+        if (saved === 'CARDS' || saved === 'PITCH') return saved;
+      } catch {
+        // ignore storage restrictions
+      }
+      return window.innerWidth >= 768 ? 'PITCH' : 'CARDS';
+    }
+    return 'PITCH';
+  });
+  const handleSetLineupViewMode = (mode: 'CARDS' | 'PITCH') => {
+    setLineupViewMode(mode);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem('footbuzz_lineup_view', mode);
+      } catch {
+        // ignore storage restrictions
+      }
+    }
+  };
 
   const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -746,6 +768,9 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
             </div>
           )}
 
+          {/* Matchday Predictor (strictly local, auto-graded at FT) */}
+          <MatchQuickPoll match={match} />
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-slate-700">
             <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
               <div className="font-bold text-slate-900 text-sm">Fixture Information</div>
@@ -1233,11 +1258,13 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
             </div>
 
             {/* Pitch vs Cards View Mode Switcher */}
-            <div className="flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs">
+            <div className="flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 text-xs">
               <button
-                onClick={() => setLineupViewMode('CARDS')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
-                  lineupViewMode === 'CARDS' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                onClick={() => handleSetLineupViewMode('CARDS')}
+                className={`px-3 py-1 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  lineupViewMode === 'CARDS'
+                    ? 'bg-white dark:bg-[#0B172A] text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
@@ -1245,9 +1272,11 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
               </button>
 
               <button
-                onClick={() => setLineupViewMode('PITCH')}
-                className={`px-3 py-1 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
-                  lineupViewMode === 'PITCH' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                onClick={() => handleSetLineupViewMode('PITCH')}
+                className={`px-3 py-1 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  lineupViewMode === 'PITCH'
+                    ? 'bg-white dark:bg-[#0B172A] text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Map className="w-3.5 h-3.5" />

@@ -24,12 +24,12 @@ export const TeamsPage: React.FC = () => {
   return (
     <div className="space-y-6 pb-16 animate-in fade-in duration-200">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 p-5 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/95 dark:bg-[#0B172A] backdrop-blur-md rounded-2xl border border-slate-200/90 dark:border-slate-700/80 p-5 shadow-xs">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 font-display">
+          <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-display">
             Football Clubs & National Teams
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Explore ISL squads, Premier League giants, La Liga titans, and legendary national teams.
           </p>
         </div>
@@ -41,7 +41,7 @@ export const TeamsPage: React.FC = () => {
             placeholder="Search teams or country..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-[#009270]"
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:border-[#009270]"
           />
         </div>
       </div>
@@ -55,7 +55,7 @@ export const TeamsPage: React.FC = () => {
             <div
               key={team.id}
               onClick={() => navigateTo('team-detail', { teamId: team.id })}
-              className="group p-5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 hover:border-[#009270] hover:shadow-md transition-all cursor-pointer space-y-3"
+              className="group p-5 rounded-2xl bg-white/95 dark:bg-[#0B172A] backdrop-blur-md border border-slate-200/90 dark:border-slate-700/80 hover:border-[#009270] dark:hover:border-emerald-500 hover:shadow-md transition-all cursor-pointer space-y-3"
             >
               <div className="flex items-center justify-between">
                 <ClubCrest
@@ -76,8 +76,8 @@ export const TeamsPage: React.FC = () => {
                   }}
                   className={`p-2 rounded-xl border transition-colors ${
                     isFollowed
-                      ? 'bg-rose-50 border-rose-200 text-rose-500'
-                      : 'bg-slate-50 border-slate-200 text-slate-400 hover:text-slate-700'
+                      ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800/70 text-rose-500'
+                      : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-white'
                   }`}
                   title={isFollowed ? 'Unfollow' : 'Follow Club'}
                 >
@@ -86,19 +86,21 @@ export const TeamsPage: React.FC = () => {
               </div>
 
               <div>
-                <h2 className="text-base font-black text-slate-900 group-hover:text-[#009270] transition-colors">
+                <h2 className="text-base font-black text-slate-900 dark:text-white group-hover:text-[#009270] dark:group-hover:text-emerald-400 transition-colors">
                   {team.name}
                 </h2>
-                <div className="flex items-center gap-2 text-xs text-slate-500 mt-1">
+                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1">
                   <span>{team.leagueName}</span>
                   <span>·</span>
                   <span>{team.country}</span>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                <span>Manager: <strong className="text-slate-800">{team.manager}</strong></span>
-                <span className="text-[#009270] font-bold group-hover:translate-x-1 transition-transform flex items-center gap-1">
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span>
+                  Manager: <strong className="text-slate-800 dark:text-slate-200">{team.manager}</strong>
+                </span>
+                <span className="text-[#009270] dark:text-emerald-400 font-bold group-hover:translate-x-1 transition-transform flex items-center gap-1">
                   Squad & Profile <ArrowRight className="w-3.5 h-3.5" />
                 </span>
               </div>

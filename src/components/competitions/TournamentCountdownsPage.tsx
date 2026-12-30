@@ -79,13 +79,13 @@ export const VERIFIED_TOURNAMENTS: VerifiedTournamentCountdown[] = [
     governingBody: 'UEFA',
     category: 'CONTINENTAL_CUP',
     targetDateIso: '2026-05-30T19:00:00Z',
-    venue: 'Allianz Arena (Fußball Arena München)',
-    hostNation: 'Munich, Germany 🇩🇪',
+    venue: 'Puskás Aréna, Budapest',
+    hostNation: 'Budapest, Hungary 🇭🇺',
     flagEmoji: '⭐',
     crestOrLogoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2.png',
-    defendingChampion: 'Real Madrid 🇪🇸 (15-time Champions)',
-    teamsCount: '36 Elite Clubs (New Swiss-League Model)',
-    description: 'The pinnacle of European club football culminates under the lights at Munich’s famed Allianz Arena.',
+    defendingChampion: '2025 Champions: Paris Saint-Germain (Munich Final)',
+    teamsCount: '36 Elite Clubs (Swiss-League Model)',
+    description: 'The pinnacle of European club football culminated at Budapest’s Puskás Aréna.',
     verifiedOfficialSource: 'UEFA Executive Committee Official Venue Designation',
     competitionRouteId: 'comp-ucl',
   },
@@ -713,35 +713,46 @@ export const TournamentCountdownsPage: React.FC = () => {
 
             {/* Countdown Display Box */}
             <div className="p-4 rounded-2xl bg-black/40 border border-white/10 backdrop-blur-md">
-              <div className="text-[10px] uppercase tracking-wider font-mono text-slate-400 mb-2 font-bold text-center">
-                TIME UNTIL KICKOFF (JUNE 11, 2026)
-              </div>
-              <div className="grid grid-cols-4 gap-2 text-center">
-                <div className="bg-white/10 rounded-xl p-2">
-                  <div className="text-xl sm:text-2xl font-black font-mono text-amber-400 tabular-nums">
-                    {wcCountdown.days}
+              {wcCountdown.isPast ? (
+                <div className="py-3 text-center space-y-1">
+                  <div className="text-[10px] uppercase tracking-wider font-mono text-amber-300 font-bold">
+                    DATE PASSED &middot; JUNE 11, 2026
                   </div>
-                  <div className="text-[9px] uppercase font-bold text-slate-400">Days</div>
+                  <div className="text-sm font-bold text-white">Tournament Window Started / Concluded</div>
                 </div>
-                <div className="bg-white/10 rounded-xl p-2">
-                  <div className="text-xl sm:text-2xl font-black font-mono text-white tabular-nums">
-                    {wcCountdown.hours}
+              ) : (
+                <>
+                  <div className="text-[10px] uppercase tracking-wider font-mono text-slate-400 mb-2 font-bold text-center">
+                    TIME UNTIL KICKOFF (JUNE 11, 2026)
                   </div>
-                  <div className="text-[9px] uppercase font-bold text-slate-400">Hours</div>
-                </div>
-                <div className="bg-white/10 rounded-xl p-2">
-                  <div className="text-xl sm:text-2xl font-black font-mono text-white tabular-nums">
-                    {wcCountdown.minutes}
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    <div className="bg-white/10 rounded-xl p-2">
+                      <div className="text-xl sm:text-2xl font-black font-mono text-amber-400 tabular-nums">
+                        {wcCountdown.days}
+                      </div>
+                      <div className="text-[9px] uppercase font-bold text-slate-400">Days</div>
+                    </div>
+                    <div className="bg-white/10 rounded-xl p-2">
+                      <div className="text-xl sm:text-2xl font-black font-mono text-white tabular-nums">
+                        {wcCountdown.hours}
+                      </div>
+                      <div className="text-[9px] uppercase font-bold text-slate-400">Hours</div>
+                    </div>
+                    <div className="bg-white/10 rounded-xl p-2">
+                      <div className="text-xl sm:text-2xl font-black font-mono text-white tabular-nums">
+                        {wcCountdown.minutes}
+                      </div>
+                      <div className="text-[9px] uppercase font-bold text-slate-400">Mins</div>
+                    </div>
+                    <div className="bg-white/10 rounded-xl p-2 border border-emerald-500/40">
+                      <div className="text-xl sm:text-2xl font-black font-mono text-emerald-400 tabular-nums">
+                        {wcCountdown.seconds}
+                      </div>
+                      <div className="text-[9px] uppercase font-bold text-slate-400">Secs</div>
+                    </div>
                   </div>
-                  <div className="text-[9px] uppercase font-bold text-slate-400">Mins</div>
-                </div>
-                <div className="bg-white/10 rounded-xl p-2 border border-emerald-500/40">
-                  <div className="text-xl sm:text-2xl font-black font-mono text-emerald-400 tabular-nums animate-pulse">
-                    {wcCountdown.seconds}
-                  </div>
-                  <div className="text-[9px] uppercase font-bold text-slate-400">Secs</div>
-                </div>
-              </div>
+                </>
+              )}
             </div>
 
             <div className="text-[11px] text-slate-300 space-y-1.5 pt-1">
@@ -804,35 +815,46 @@ export const TournamentCountdownsPage: React.FC = () => {
 
             {/* Countdown Box */}
             <div className="p-4 rounded-2xl bg-black/40 border border-white/10 backdrop-blur-md">
-              <div className="text-[10px] uppercase tracking-wider font-mono text-slate-400 mb-2 font-bold text-center">
-                TIME UNTIL FINAL (MAY 30, 2026)
-              </div>
-              <div className="grid grid-cols-4 gap-2 text-center">
-                <div className="bg-white/10 rounded-xl p-2">
-                  <div className="text-xl sm:text-2xl font-black font-mono text-blue-400 tabular-nums">
-                    {uclCountdown.days}
+              {uclCountdown.isPast ? (
+                <div className="py-3 text-center space-y-1">
+                  <div className="text-[10px] uppercase tracking-wider font-mono text-blue-300 font-bold">
+                    DATE PASSED &middot; MAY 30, 2026
                   </div>
-                  <div className="text-[9px] uppercase font-bold text-slate-400">Days</div>
+                  <div className="text-sm font-bold text-white">Event Concluded &middot; Check UCL Hub</div>
                 </div>
-                <div className="bg-white/10 rounded-xl p-2">
-                  <div className="text-xl sm:text-2xl font-black font-mono text-white tabular-nums">
-                    {uclCountdown.hours}
+              ) : (
+                <>
+                  <div className="text-[10px] uppercase tracking-wider font-mono text-slate-400 mb-2 font-bold text-center">
+                    TIME UNTIL FINAL (MAY 30, 2026)
                   </div>
-                  <div className="text-[9px] uppercase font-bold text-slate-400">Hours</div>
-                </div>
-                <div className="bg-white/10 rounded-xl p-2">
-                  <div className="text-xl sm:text-2xl font-black font-mono text-white tabular-nums">
-                    {uclCountdown.minutes}
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    <div className="bg-white/10 rounded-xl p-2">
+                      <div className="text-xl sm:text-2xl font-black font-mono text-blue-400 tabular-nums">
+                        {uclCountdown.days}
+                      </div>
+                      <div className="text-[9px] uppercase font-bold text-slate-400">Days</div>
+                    </div>
+                    <div className="bg-white/10 rounded-xl p-2">
+                      <div className="text-xl sm:text-2xl font-black font-mono text-white tabular-nums">
+                        {uclCountdown.hours}
+                      </div>
+                      <div className="text-[9px] uppercase font-bold text-slate-400">Hours</div>
+                    </div>
+                    <div className="bg-white/10 rounded-xl p-2">
+                      <div className="text-xl sm:text-2xl font-black font-mono text-white tabular-nums">
+                        {uclCountdown.minutes}
+                      </div>
+                      <div className="text-[9px] uppercase font-bold text-slate-400">Mins</div>
+                    </div>
+                    <div className="bg-white/10 rounded-xl p-2 border border-blue-500/40">
+                      <div className="text-xl sm:text-2xl font-black font-mono text-blue-400 tabular-nums">
+                        {uclCountdown.seconds}
+                      </div>
+                      <div className="text-[9px] uppercase font-bold text-slate-400">Secs</div>
+                    </div>
                   </div>
-                  <div className="text-[9px] uppercase font-bold text-slate-400">Mins</div>
-                </div>
-                <div className="bg-white/10 rounded-xl p-2 border border-blue-500/40">
-                  <div className="text-xl sm:text-2xl font-black font-mono text-blue-400 tabular-nums animate-pulse">
-                    {uclCountdown.seconds}
-                  </div>
-                  <div className="text-[9px] uppercase font-bold text-slate-400">Secs</div>
-                </div>
-              </div>
+                </>
+              )}
             </div>
 
             <div className="text-[11px] text-slate-300 space-y-1.5 pt-1">
@@ -895,35 +917,46 @@ export const TournamentCountdownsPage: React.FC = () => {
 
             {/* Countdown Box */}
             <div className="p-4 rounded-2xl bg-black/40 border border-white/10 backdrop-blur-md">
-              <div className="text-[10px] uppercase tracking-wider font-mono text-slate-400 mb-2 font-bold text-center">
-                TIME UNTIL 2026 KICKOFF (SEPT 18, 2026)
-              </div>
-              <div className="grid grid-cols-4 gap-2 text-center">
-                <div className="bg-white/10 rounded-xl p-2">
-                  <div className="text-xl sm:text-2xl font-black font-mono text-orange-400 tabular-nums">
-                    {islCountdown.days}
+              {islCountdown.isPast ? (
+                <div className="py-3 text-center space-y-1">
+                  <div className="text-[10px] uppercase tracking-wider font-mono text-orange-300 font-bold">
+                    DATE PASSED &middot; SEPT 18, 2026
                   </div>
-                  <div className="text-[9px] uppercase font-bold text-slate-400">Days</div>
+                  <div className="text-sm font-bold text-white">Season Window Started &middot; Check ISL Hub</div>
                 </div>
-                <div className="bg-white/10 rounded-xl p-2">
-                  <div className="text-xl sm:text-2xl font-black font-mono text-white tabular-nums">
-                    {islCountdown.hours}
+              ) : (
+                <>
+                  <div className="text-[10px] uppercase tracking-wider font-mono text-slate-400 mb-2 font-bold text-center">
+                    TIME UNTIL 2026 KICKOFF (SEPT 18, 2026)
                   </div>
-                  <div className="text-[9px] uppercase font-bold text-slate-400">Hours</div>
-                </div>
-                <div className="bg-white/10 rounded-xl p-2">
-                  <div className="text-xl sm:text-2xl font-black font-mono text-white tabular-nums">
-                    {islCountdown.minutes}
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    <div className="bg-white/10 rounded-xl p-2">
+                      <div className="text-xl sm:text-2xl font-black font-mono text-orange-400 tabular-nums">
+                        {islCountdown.days}
+                      </div>
+                      <div className="text-[9px] uppercase font-bold text-slate-400">Days</div>
+                    </div>
+                    <div className="bg-white/10 rounded-xl p-2">
+                      <div className="text-xl sm:text-2xl font-black font-mono text-white tabular-nums">
+                        {islCountdown.hours}
+                      </div>
+                      <div className="text-[9px] uppercase font-bold text-slate-400">Hours</div>
+                    </div>
+                    <div className="bg-white/10 rounded-xl p-2">
+                      <div className="text-xl sm:text-2xl font-black font-mono text-white tabular-nums">
+                        {islCountdown.minutes}
+                      </div>
+                      <div className="text-[9px] uppercase font-bold text-slate-400">Mins</div>
+                    </div>
+                    <div className="bg-white/10 rounded-xl p-2 border border-orange-500/40">
+                      <div className="text-xl sm:text-2xl font-black font-mono text-orange-400 tabular-nums">
+                        {islCountdown.seconds}
+                      </div>
+                      <div className="text-[9px] uppercase font-bold text-slate-400">Secs</div>
+                    </div>
                   </div>
-                  <div className="text-[9px] uppercase font-bold text-slate-400">Mins</div>
-                </div>
-                <div className="bg-white/10 rounded-xl p-2 border border-orange-500/40">
-                  <div className="text-xl sm:text-2xl font-black font-mono text-orange-400 tabular-nums animate-pulse">
-                    {islCountdown.seconds}
-                  </div>
-                  <div className="text-[9px] uppercase font-bold text-slate-400">Secs</div>
-                </div>
-              </div>
+                </>
+              )}
             </div>
 
             <div className="text-[11px] text-slate-300 space-y-1.5 pt-1">
@@ -1064,39 +1097,47 @@ export const TournamentCountdownsPage: React.FC = () => {
                 </p>
               </div>
 
-              {/* Ticking Countdown Banner */}
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 font-bold">
+              {/* Dynamic Lifecycle / Ticking Countdown Banner */}
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 dark:text-slate-400 font-bold">
                   <span>TARGET: {formattedDate}</span>
-                  <span className="text-[#009270] font-bold">● VERIFIED</span>
+                  <span className={cd.isPast ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-[#009270] dark:text-emerald-400 font-bold'}>
+                    {cd.isPast ? '● PASSED' : '● UPCOMING'}
+                  </span>
                 </div>
 
-                <div className="grid grid-cols-4 gap-1.5 text-center">
-                  <div className="p-1.5 rounded-lg bg-white border border-slate-200 shadow-2xs">
-                    <div className="font-mono font-black text-sm text-slate-900 tabular-nums">
-                      {cd.days}
-                    </div>
-                    <div className="text-[8px] uppercase font-bold text-slate-400">Days</div>
+                {cd.isPast ? (
+                  <div className="py-2 text-center text-xs font-bold text-slate-600 dark:text-slate-300">
+                    Target date reached &middot; Check competition hub for live status
                   </div>
-                  <div className="p-1.5 rounded-lg bg-white border border-slate-200 shadow-2xs">
-                    <div className="font-mono font-black text-sm text-slate-900 tabular-nums">
-                      {cd.hours}
+                ) : (
+                  <div className="grid grid-cols-4 gap-1.5 text-center">
+                    <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xs">
+                      <div className="font-mono font-black text-sm text-slate-900 dark:text-white tabular-nums">
+                        {cd.days}
+                      </div>
+                      <div className="text-[8px] uppercase font-bold text-slate-400">Days</div>
                     </div>
-                    <div className="text-[8px] uppercase font-bold text-slate-400">Hours</div>
-                  </div>
-                  <div className="p-1.5 rounded-lg bg-white border border-slate-200 shadow-2xs">
-                    <div className="font-mono font-black text-sm text-slate-900 tabular-nums">
-                      {cd.minutes}
+                    <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xs">
+                      <div className="font-mono font-black text-sm text-slate-900 dark:text-white tabular-nums">
+                        {cd.hours}
+                      </div>
+                      <div className="text-[8px] uppercase font-bold text-slate-400">Hours</div>
                     </div>
-                    <div className="text-[8px] uppercase font-bold text-slate-400">Mins</div>
-                  </div>
-                  <div className="p-1.5 rounded-lg bg-emerald-50 border border-emerald-200 shadow-2xs">
-                    <div className="font-mono font-black text-sm text-[#009270] tabular-nums">
-                      {cd.seconds}
+                    <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xs">
+                      <div className="font-mono font-black text-sm text-slate-900 dark:text-white tabular-nums">
+                        {cd.minutes}
+                      </div>
+                      <div className="text-[8px] uppercase font-bold text-slate-400">Mins</div>
                     </div>
-                    <div className="text-[8px] uppercase font-bold text-emerald-600">Secs</div>
+                    <div className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 shadow-2xs">
+                      <div className="font-mono font-black text-sm text-[#009270] dark:text-emerald-400 tabular-nums">
+                        {cd.seconds}
+                      </div>
+                      <div className="text-[8px] uppercase font-bold text-emerald-600 dark:text-emerald-400">Secs</div>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               {/* Metadata Details */}

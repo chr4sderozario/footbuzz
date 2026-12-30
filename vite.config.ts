@@ -4,7 +4,9 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { defineConfig, Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { fetchRealProviderMatches, fetchRealMatchSummary, normalizeQuery } from './src/server/apiHandler.js';
+import { fetchRealProviderMatches, fetchRealMatchSummary } from './src/server/apiHandler.js';
+import { runUniversalSearch } from './src/server/universalSearchService.js';
+import { fetchLeagueStandingsAndLeaders, resolveEspnLeagueSlug } from './src/server/standingsService.js';
 import { searchRealMatchVideos } from './src/server/youtubeService.js';
 import { generateDefaultMatches } from './src/data/matches.js';
 
@@ -215,53 +217,55 @@ function footballApiDevPlugin(): Plugin {
             return;
           }
 
-          if (pathname === '/api/search') {
-            const rawQuery = urlObj.searchParams.get('q') || '';
-            const normalized = normalizeQuery(rawQuery);
-
-            if (!normalized) {
+          if (pathname === '/api/standings') {
+            const leagueParam = (urlObj.searchParams.get('league') || '').trim();
+            if (!leagueParam || !resolveEspnLeagueSlug(leagueParam)) {
+              res.statusCode = 400;
               res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ query: rawQuery, normalizedQuery: '', matches: [], teams: [] }));
+              res.end(
+                JSON.stringify({
+                  error: 'Unsupported or missing league identifier.',
+                  available: false,
+                })
+              );
               return;
             }
-
-            const todayStr = new Date().toISOString().split('T')[0];
-            const todayMatches = await fetchRealProviderMatches(todayStr);
-
-            const tokens = normalized.split(' ').filter(Boolean);
-            const matchedMatches: any[] = [];
-            const matchedTeamsMap = new Map<string, any>();
-
-            for (const match of todayMatches) {
-              const homeNorm = normalizeQuery(match.homeTeam.name + ' ' + match.homeTeam.shortName + ' ' + match.homeTeam.code);
-              const awayNorm = normalizeQuery(match.awayTeam.name + ' ' + match.awayTeam.shortName + ' ' + match.awayTeam.code);
-              const compNorm = normalizeQuery(match.competitionName);
-              const fullText = `${homeNorm} ${awayNorm} ${compNorm}`;
-
-              const allTokensMatch = tokens.every((tok) => fullText.includes(tok));
-              const pairMatch =
-                tokens.length >= 2 &&
-                ((tokens.some((t) => homeNorm.includes(t)) && tokens.some((t) => awayNorm.includes(t))) ||
-                  (tokens.some((t) => awayNorm.includes(t)) && tokens.some((t) => homeNorm.includes(t))));
-
-              if (allTokensMatch || pairMatch || fullText.includes(normalized)) {
-                matchedMatches.push(match);
-              }
-              if (tokens.some((t) => homeNorm.includes(t))) {
-                matchedTeamsMap.set(match.homeTeam.id, match.homeTeam);
-              }
-              if (tokens.some((t) => awayNorm.includes(t))) {
-                matchedTeamsMap.set(match.awayTeam.id, match.awayTeam);
-              }
+            const payload = await fetchLeagueStandingsAndLeaders(leagueParam);
+            if (!payload) {
+              res.statusCode = 502;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(
+                JSON.stringify({
+                  error: 'Live standings could not be retrieved right now.',
+                  available: false,
+                })
+              );
+              return;
             }
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify(payload));
+            return;
+          }
 
+          if (pathname === '/api/search') {
+            const rawQuery = urlObj.searchParams.get('q') || '';
+            const timezone = urlObj.searchParams.get('tz') || undefined;
+            const category = urlObj.searchParams.get('category') || undefined;
+            const status = urlObj.searchParams.get('status') || undefined;
+            const page = urlObj.searchParams.get('page') ? Number(urlObj.searchParams.get('page')) : 1;
+            const limit = urlObj.searchParams.get('limit') ? Number(urlObj.searchParams.get('limit')) : 24;
+
+            const result = await runUniversalSearch(rawQuery, {
+              timezone,
+              category,
+              status,
+              page,
+              limit,
+            });
             res.setHeader('Content-Type', 'application/json');
             res.end(
               JSON.stringify({
-                query: rawQuery,
-                normalizedQuery: normalized,
-                matches: matchedMatches,
-                teams: Array.from(matchedTeamsMap.values()),
+                ...result,
                 status: 'SUCCESS',
               })
             );
@@ -294,15 +298,17 @@ export default defineConfig(() => {
       footballApiDevPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'favicon-48x48.png', 'favicon.png', 'favicon-512x512.png', 'icon.svg'],
+        includeAssets: ['favicon.ico', 'favicon-48x48.png', 'favicon.png', 'favicon-512x512.png', 'favicon-maskable-512x512.png', 'icon.svg'],
         manifest: {
           id: '/',
           name: 'FootBuzz — Everything Football. One Place.',
           short_name: 'FootBuzz',
-          description: 'Premium football command centre for live scores, fixtures, tactical analytics, and football discovery.',
+          description: 'Football platform for live scores, fixtures, standings, news, and match discovery.',
           theme_color: '#009270',
-          background_color: '#f1f3f6',
+          background_color: '#081521',
           display: 'standalone',
+          orientation: 'any',
+          categories: ['sports', 'news'],
           start_url: '/',
           scope: '/',
           icons: [
@@ -322,6 +328,12 @@ export default defineConfig(() => {
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
+            },
+            {
+              src: '/favicon-maskable-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
             },
             {
               src: '/icon.svg',

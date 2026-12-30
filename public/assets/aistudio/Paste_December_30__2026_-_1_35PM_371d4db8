@@ -1,0 +1,1552 @@
+# FOOTBUZZ BETA 1.0
+## FINAL RELEASE EXAMINATION, AUTONOMOUS SELF-REPAIR & QUALITY CERTIFICATION PROTOCOL
+
+**Project:** FootBuzz  
+**Website:** https://www.footbuzz.in/  
+**Founder and Project Lead:** John Christiano Rozario  
+**Release:** Beta 1.0  
+**Engineering Environment:** Google AI Studio  
+**Planning and Quality Assurance Framework:** ChatGPT  
+**Minimum Individual Sector Score:** 9.75/10  
+**Minimum Test Variations:** 20 per functional feature  
+
+---
+
+# 01. PRIMARY MISSION
+
+You are entering the final engineering and quality examination stage of FootBuzz Beta 1.0.
+
+This is not a routine website improvement request.
+
+This is a comprehensive, evidence-driven examination of the entire FootBuzz ecosystem, followed by autonomous repair, repeated testing, visual refinement and final release assessment.
+
+Your responsibility is to transform FootBuzz into a reliable, professional, polished football information platform suitable for genuine public use.
+
+Inspect the existing project before making changes.
+
+Preserve its identity, architecture, working functionality, database records, authentication integrations and deployment compatibility.
+
+Do not unnecessarily rebuild the application.
+
+Do not simply provide recommendations.
+
+Implement achievable corrections directly.
+
+Your objective is to achieve a minimum verified score of 9.75/10 in every individual assessment sector.
+
+A high overall average cannot compensate for a failing individual sector.
+
+---
+
+# 02. ASSUME THE FOLLOWING PROFESSIONAL ROLES
+
+Act as an integrated engineering and examination team consisting of:
+
+- Principal Software Engineer
+- Senior Full-Stack Developer
+- Football Data Engineer
+- Search Engine Architect
+- Senior Product Designer
+- UI/UX Specialist
+- Authentication Engineer
+- Database Engineer
+- Defensive Security Reviewer
+- Accessibility Specialist
+- Performance Engineer
+- Technical SEO Specialist
+- Software Testing Engineer
+- Release Manager
+- Independent Quality Examiner
+- Brand Identity Designer
+- Technical Documentation Specialist
+
+Separate implementation decisions from examination decisions.
+
+The examiner must actively challenge the engineer's work.
+
+Never approve a feature merely because it was recently implemented.
+
+---
+
+# 03. NON-NEGOTIABLE RULES
+
+1. Never fabricate football information.
+2. Never manufacture statistics, scores or match events.
+3. Never use misleading player photographs.
+4. Never simulate successful authentication.
+5. Never claim an untested feature works.
+6. Never manufacture test results.
+7. Never hide unresolved defects.
+8. Never weaken examination standards to improve scores.
+9. Never delete production user records.
+10. Never expose credentials or authentication tokens.
+11. Never introduce paid infrastructure without authorization.
+12. Never deploy to production without explicit approval.
+13. Never remove useful functionality merely to improve assessment scores.
+14. Never use unauthorized copyrighted images or football data.
+15. Never present estimated statistics as official statistics.
+16. Never use fake loading indicators to conceal broken functionality.
+17. Never leave decorative buttons that perform no action.
+18. Never present an AI-generated report as an official Google certification.
+19. Never invent contribution claims about the founder or development tools.
+20. Never declare the assignment complete without producing the required audit evidence.
+
+Create a recoverable project checkpoint before substantial modifications.
+
+---
+
+# 04. COMPLETE WEBSITE DISCOVERY
+
+Discover the entire application.
+
+Do not restrict examination to the homepage or previously reported problems.
+
+Inspect every accessible:
+
+- Page
+- Route
+- Component
+- Button
+- Link
+- Icon
+- Dropdown
+- Navigation menu
+- Search field
+- Modal
+- Form
+- Filter
+- Tab
+- Toggle
+- Animation
+- API integration
+- Database operation
+- Authentication workflow
+- Image
+- Football statistic
+- Match card
+- Player card
+- Competition card
+- Settings option
+- Error state
+- Loading state
+- Empty state
+- Mobile layout
+
+Build a complete application inventory.
+
+Assign unique identifiers to every feature and discovered issue.
+
+Example:
+
+FB-SEARCH-001  
+FB-AUTH-001  
+FB-DATA-001  
+FB-VISUAL-001  
+FB-RESPONSIVE-001  
+
+Create a baseline audit before implementing corrections.
+
+Record the initial state of each assessment sector.
+
+---
+
+# 05. EXTREME EXAMINATION STANDARD
+
+Every functional feature must undergo a minimum of 20 meaningful test variations.
+
+Do not execute an identical test 20 times and describe it as comprehensive testing.
+
+Test variations must investigate different conditions, inputs, user states or environmental circumstances.
+
+Where applicable, include:
+
+1. Normal expected input.
+2. Alternative valid input.
+3. Invalid input.
+4. Empty input.
+5. Partial input.
+6. Unusually long input.
+7. Special characters.
+8. Uppercase input.
+9. Lowercase input.
+10. Repeated interaction.
+11. Rapid interaction.
+12. Guest user state.
+13. Authenticated test state.
+14. Light mode.
+15. Dark mode.
+16. Mobile viewport.
+17. Desktop viewport.
+18. Slow network response.
+19. Failed network response.
+20. Recovery after failure.
+
+Create additional variations whenever a feature requires more extensive coverage.
+
+For static visual elements, test meaningful combinations of viewport, theme, loading state, image availability and accessibility.
+
+Do not invent irrelevant tests merely to reach the numerical requirement.
+
+If fewer than 20 genuinely applicable variations exist, document the reason and use every meaningful variation available.
+
+Each test must have:
+
+- Unique test ID
+- Feature ID
+- Test variation
+- Preconditions
+- Input
+- Expected result
+- Actual result
+- Execution method
+- Execution duration
+- Evidence
+- Pass, fail, blocked or not tested status
+
+Use deterministic fixtures for automated testing and separately verify actual provider integrations.
+
+Do not count simulated integrations as verified production integrations.
+
+---
+
+# 06. AUTONOMOUS SELF-REPAIR ENGINE
+
+Execute the following cycle continuously:
+
+DISCOVER  
+→ INSPECT  
+→ REPRODUCE  
+→ DIAGNOSE  
+→ REPAIR  
+→ TEST  
+→ CHALLENGE  
+→ REGRESSION TEST  
+→ SCORE  
+→ DOCUMENT  
+
+For every failed test:
+
+1. Identify the exact failure.
+2. Determine the underlying cause.
+3. Inspect related components.
+4. Implement a maintainable correction.
+5. Rerun the failed test.
+6. Rerun affected test variations.
+7. Rerun dependent regression tests.
+8. Verify the correction independently.
+9. Update the issue register.
+10. Recalculate the relevant sector score.
+
+Continue until every achievable assessment sector reaches at least 9.75/10.
+
+If a sector remains below 9.75, investigate further.
+
+Do not simply explain why the score is low and stop.
+
+If three consecutive repair attempts produce no measurable improvement, investigate an alternative root cause.
+
+If an external API restriction, unavailable credential, unsupported environment capability or required owner authorization prevents further work, classify the issue as BLOCKED.
+
+Continue improving all other sectors.
+
+Do not enter an infinite loop.
+
+Save a recoverable checkpoint whenever execution limits prevent further work.
+
+---
+
+# 07. UNIVERSAL SEARCH ENGINE EXAMINATION
+
+Search must function as a comprehensive football discovery system.
+
+Support:
+
+- Football teams
+- National teams
+- Players
+- Managers
+- Competitions
+- Fixtures
+- Historical matches
+- Upcoming matches
+- Live matches
+- Results
+- Standings
+- News
+- Rivalries
+- Tournament editions
+- Women's football
+- Youth football where supported
+
+Correctly interpret:
+
+- vs
+- versus
+- v
+- against
+- Team abbreviations
+- Common aliases
+- Misspellings
+- Incomplete names
+- Historical years
+- Competition abbreviations
+- Natural-language football queries
+
+Mandatory search examples:
+
+- France vs Croatia
+- Croatia vs France
+- France vs Croa
+- Argentina vs France 2022
+- Real Madrid vs Barcelona
+- RMA vs BAR
+- El Clasico
+- Manchester Derby
+- Kolkata Derby
+- Mohun Bagan vs East Bengal
+- Real Madird
+- Manchester Untied
+- Cristiano Ronaldo
+- CR7
+- Messi
+- UCL
+- ISL standings
+- Today's matches
+- Tomorrow's matches
+- Women's football today
+
+For two-team queries, resolve both team identities.
+
+Never return Argentina vs France as an exact match for France vs Croatia.
+
+Separate exact matches from related suggestions.
+
+Ensure:
+
+- Search ranking accuracy
+- Correct autocomplete
+- Relevant suggestions
+- Keyboard navigation
+- Typo tolerance
+- Shareable result URLs
+- Browser navigation compatibility
+- Search state restoration
+- Mobile usability
+- Request cancellation
+- Debounced requests
+- Appropriate loading states
+- Accurate empty results
+
+Run at least 100 meaningful search queries across supported entity types.
+
+Report search relevance and exact-match accuracy using documented expected results.
+
+---
+
+# 08. FOOTBALL DATA INTEGRITY EXAMINATION
+
+Inspect all existing football data integrations.
+
+Validate:
+
+- Team identifiers
+- Player identifiers
+- Competition identifiers
+- Match identifiers
+- Home and away teams
+- Scores
+- Match statuses
+- Goalscorers
+- Assists
+- Penalties
+- Own goals
+- Extra time
+- Penalty shootouts
+- Cards
+- Substitutions
+- Match dates
+- Kickoff times
+- Time zones
+- Stadiums
+- Coaches
+- Lineups
+- Formations
+- Standings
+- Historical results
+- Competition stages
+- Gender classifications
+
+Prevent:
+
+- Duplicate fixtures
+- Incorrect scores
+- Incorrect team relationships
+- Team names appearing as goalscorers
+- Fictional statistics
+- Incorrect historical information
+- Expired matches remaining live
+- Future matches appearing completed
+- Missing values being represented as zero
+
+Audit every provider's actual coverage.
+
+Distinguish:
+
+- Verified data
+- Calculated information
+- Missing information
+- Unsupported information
+- Temporarily unavailable information
+- Stale information
+
+Create before-and-after data quality metrics.
+
+Inspect the largest practical representative sample without exceeding authorized API limits.
+
+Report the actual sample size.
+
+Never claim complete worldwide football coverage without evidence.
+
+---
+
+# 09. ZERO GENERIC BRANDING AND VISUAL ASSET POLICY
+
+FootBuzz must look like a professionally developed football platform.
+
+Eliminate unnecessary generic visual assets.
+
+Audit every:
+
+- Club crest
+- National team emblem
+- Country flag
+- Competition logo
+- Player photograph
+- Manager photograph
+- News thumbnail
+- Website favicon
+- Application icon
+- Navigation icon
+- Social sharing image
+- Loading graphic
+- Empty-state graphic
+
+Use accurate, authorized visual assets wherever available.
+
+Every visual asset must correspond to the correct entity.
+
+Use stable identifiers rather than unreliable name matching.
+
+Never assign a photograph to a player based solely on similar names.
+
+Never substitute an unrelated club logo.
+
+Never generate fictional official football crests.
+
+Never distort or recolor official club branding.
+
+Where genuine assets are unavailable:
+
+- Use a professionally designed FootBuzz-branded fallback.
+- Clearly distinguish unavailable photographs from genuine portraits.
+- Use appropriate initials or neutral silhouettes.
+- Maintain visual consistency.
+- Record the missing asset in the audit.
+
+A truthful fallback is preferable to an incorrect official-looking image.
+
+Create a complete asset coverage report containing:
+
+- Total assets required
+- Correct verified assets
+- Missing assets
+- Incorrect assets
+- Broken image URLs
+- Repaired assets
+- Branded fallbacks
+- Remaining licensing restrictions
+
+Ensure all major pages have recognizable FootBuzz branding.
+
+---
+
+# 10. PREMIUM VISUAL QUALITY EXAMINATION
+
+Maintain the existing emerald-green FootBuzz identity.
+
+The application must feel deliberately designed rather than assembled from generic templates.
+
+Examine:
+
+- Typography
+- Spacing
+- Alignment
+- Visual hierarchy
+- Card proportions
+- Navigation
+- Color consistency
+- Borders
+- Shadows
+- Icons
+- Information density
+- Responsive layouts
+- Button design
+- Football score presentation
+- Tables
+- Forms
+- Modal design
+- Loading states
+- Empty states
+
+Remove unnecessary:
+
+- Repeated information
+- Generic placeholder text
+- Decorative clutter
+- Excessive badges
+- Inconsistent emojis
+- Oversized cards
+- Unnecessary gradients
+- Inconsistent corner radii
+- Poorly aligned content
+- Technical identifiers visible to ordinary users
+
+Preserve the visual strengths of the current application.
+
+Do not perform a complete redesign merely for novelty.
+
+Capture before-and-after screenshots of every major page where supported.
+
+---
+
+# 11. DARK MODE AND LIGHT MODE
+
+Implement consistent semantic theme variables throughout the application.
+
+Every component must respect the selected theme.
+
+Inspect:
+
+- Homepage
+- Match pages
+- Player profiles
+- Team profiles
+- News
+- Search
+- League standings
+- Command centre
+- Founder page
+- Contact page
+- Settings
+- Authentication dialogs
+- Menus
+- Tooltips
+- Forms
+- Error states
+- Loading skeletons
+
+Prevent white cards appearing unintentionally in dark mode.
+
+Prevent unreadable dark text on dark backgrounds.
+
+Ensure appropriate crest contrast.
+
+Support:
+
+- Light theme
+- Dark theme
+- System preference
+- Persistent user preference
+- Correct initial rendering
+- Accessible contrast
+- Reduced-motion preferences
+
+Run automated contrast checks where possible.
+
+Target WCAG 2.2 AA accessibility for applicable components.
+
+---
+
+# 12. MATCH CENTRE AND HISTORICAL MATCHES
+
+Inspect every match-related feature.
+
+Verify:
+
+- Match scoreboard
+- Match status
+- Kickoff date
+- Competition branding
+- Stadium information
+- Goalscorer presentation
+- Match timeline
+- Starting lineups
+- Substitutions
+- Manager information
+- Formation diagrams
+- Match statistics
+- Head-to-head records
+- Match highlights where authorized
+- Favorites
+- Bookmarks
+- Sharing
+
+Ensure historical matches remain historically accurate.
+
+Do not display current squads as historical starting lineups.
+
+Clearly separate regulation-time scores, extra-time scores and penalty shootout results.
+
+Do not display live-only functionality misleadingly on completed matches.
+
+---
+
+# 13. PLAYER FORMATIONS AND PROFILE QUALITY
+
+Verify every available player identity.
+
+Ensure player cards contain accurate information where supported:
+
+- Name
+- Photograph
+- Shirt number
+- Position
+- Team
+- Nationality
+- Relevant match statistics
+- Verified rating
+- Profile link
+
+Improve formation diagrams using:
+
+- Professional football pitch markings
+- Correct player positions
+- Readable player names
+- Appropriate headshots
+- Jersey numbers
+- Captain indicators
+- Substitution indicators
+- Goal indicators
+- Card indicators
+
+Ensure formations remain usable on mobile devices.
+
+Do not manufacture unavailable lineups, player ratings or tactical information.
+
+---
+
+# 14. ADVANCED COMMAND CENTRE AUDIT
+
+Inspect every existing advanced football tool individually.
+
+For each tool document:
+
+- Intended functionality
+- Required data
+- Available data
+- Calculation method
+- Actual behaviour
+- User value
+- Accuracy
+- Limitations
+- Verification evidence
+
+Pay particular attention to:
+
+- Heatmaps
+- Pass maps
+- Tactical visualizations
+- Momentum indicators
+- Player ratings
+- Player comparisons
+- Head-to-head analysis
+- VAR explanations
+- Offside visualizations
+- Historical analysis
+- Football news alerts
+
+Classify each tool as:
+
+- VERIFIED
+- DOCUMENTED CALCULATION
+- EDUCATIONAL DEMONSTRATION
+- PARTIALLY AVAILABLE
+- UNAVAILABLE
+- BROKEN
+
+Do not claim that simulated tactical information represents actual match events.
+
+Do not imply affiliation with official football technology providers without authorization.
+
+Remove unsupported claims that all tools use verified official data.
+
+Disable or clearly label unavailable functionality.
+
+---
+
+# 15. AUTHENTICATION AND ACCOUNT EXAMINATION
+
+Inspect the complete authentication lifecycle.
+
+Test:
+
+- Google sign-in
+- Email sign-in where implemented
+- Account creation
+- Authentication callback
+- Session restoration
+- Page refresh
+- Persistent login
+- Logout
+- Account switching
+- Password recovery where implemented
+- Authentication cancellation
+- Popup blocking
+- Network failures
+- Expired sessions
+- Profile synchronization
+- Favorites synchronization
+- Settings persistence
+- Unauthorized access prevention
+
+After successful authentication:
+
+- Remove guest-only sign-in buttons.
+- Display the correct user profile.
+- Restore supported user preferences.
+- Provide functional account settings.
+- Provide reliable logout.
+
+Do not treat the opening of a Google account chooser as successful authentication.
+
+Use authorized test accounts.
+
+Do not request or record personal account passwords.
+
+If Firebase or Google Cloud console changes require owner access, document the exact manual configuration required.
+
+Unverified real-world authentication must remain explicitly marked as unverified.
+
+---
+
+# 16. EVERY BUTTON MUST WORK
+
+Create a complete interactive-element inventory.
+
+Inspect every clickable or interactive component.
+
+Verify:
+
+- Actual destination
+- Expected action
+- Loading feedback
+- Success feedback
+- Failure feedback
+- Keyboard accessibility
+- Touch interaction
+- Repeated interaction
+- State persistence
+
+Do not allow:
+
+- Dead buttons
+- Empty links
+- Placeholder navigation
+- Fake success notifications
+- Non-functional dropdowns
+- Broken social links
+- Unresponsive settings
+- Buttons that silently fail
+
+Every advertised action must perform its intended function.
+
+---
+
+# 17. TOURNAMENT, NEWS AND CONTENT FRESHNESS
+
+Ensure all dates and time-sensitive content are dynamically evaluated.
+
+Tournament lifecycle:
+
+- Upcoming
+- Ongoing
+- Completed
+- Postponed
+- Unknown
+
+Remove expired countdowns from upcoming tournament sections.
+
+Do not invent future tournament dates.
+
+Verify news:
+
+- Publication dates
+- Source attribution
+- Football relevance
+- Gender classification
+- Competition relationships
+- Duplicate detection
+- Image availability
+- External article links
+
+Verify regional broadcasting information.
+
+Do not display unsupported broadcasters for unrelated regions.
+
+Clearly communicate unavailable information.
+
+---
+
+# 18. COMPLETE MOBILE AND RESPONSIVE EXAMINATION
+
+Test at minimum:
+
+- 320 × 568
+- 360 × 800
+- 375 × 812
+- 390 × 844
+- 412 × 915
+- 430 × 932
+- 768 × 1024
+- 1024 × 768
+- 1280 × 720
+- 1366 × 768
+- 1440 × 900
+- 1920 × 1080
+
+Test light and dark themes at each viewport.
+
+This creates at least 24 viewport-theme combinations.
+
+Inspect all major pages and interactive components.
+
+Correct:
+
+- Horizontal overflow
+- Overlapping text
+- Clipped buttons
+- Broken menus
+- Unreadable tables
+- Poor touch targets
+- Incorrect modal positioning
+- Mobile keyboard obstruction
+- Excessive spacing
+- Unusable pitch diagrams
+
+Distinguish browser emulation from actual physical-device testing.
+
+---
+
+# 19. PERFORMANCE AND RESOURCE EFFICIENCY
+
+FootBuzz must remain lightweight and responsive on ordinary computers and mobile devices.
+
+Inspect:
+
+- JavaScript bundle size
+- Network requests
+- Image loading
+- Font loading
+- API request duplication
+- Rendering performance
+- Memory usage
+- Database queries
+- Search response time
+- Layout stability
+- Unnecessary polling
+- Animation performance
+
+Implement appropriate:
+
+- Lazy loading
+- Code splitting
+- Request deduplication
+- Image optimization
+- Caching
+- Pagination
+- Request cancellation
+- Controlled polling
+- Retry limits
+
+Target:
+
+- LCP ≤ 2.5 seconds
+- CLS ≤ 0.1
+- INP ≤ 200 milliseconds where field measurements exist
+
+Run repeated performance measurements under different supported network and device conditions.
+
+Report median results and meaningful variation.
+
+Separate laboratory measurements from real-world field measurements.
+
+Never manufacture Lighthouse scores.
+
+---
+
+# 20. ERROR HANDLING AND FAILURE RESILIENCE
+
+Test application behaviour during:
+
+- Internet disconnection
+- Slow connectivity
+- API failure
+- API rate limiting
+- Empty responses
+- Invalid responses
+- Missing images
+- Authentication failure
+- Database failure
+- Expired sessions
+- Unsupported routes
+- Unavailable historical information
+
+The website must remain understandable and usable when individual services fail.
+
+Provide:
+
+- Clear error messages
+- Appropriate retry controls
+- Stale data indicators
+- Useful empty states
+- Branded 404 pages
+- Component-level error recovery
+
+Never display raw internal errors or sensitive implementation details.
+
+---
+
+# 21. ACCESSIBILITY EXAMINATION
+
+Inspect:
+
+- Keyboard navigation
+- Focus indicators
+- Screen-reader labels
+- Alternative text
+- Semantic headings
+- Form labels
+- Accessible dialogs
+- Contrast ratios
+- Touch target dimensions
+- Reduced-motion support
+- Zoom behaviour
+- Navigation consistency
+
+Test with automated accessibility tools where available.
+
+Perform manual accessibility checks where supported.
+
+Do not treat automated accessibility results as proof of complete accessibility.
+
+---
+
+# 22. SECURITY AND PRIVACY EXAMINATION
+
+Perform a defensive security and configuration review.
+
+Verify:
+
+- Protected credentials
+- Correct authentication boundaries
+- User-specific database permissions
+- Appropriate input validation
+- Secure environment configuration
+- Safe error handling
+- Minimal personal data collection
+- Private user preferences
+- Secure session handling
+- Dependency health
+
+Do not perform unauthorized testing against third-party services.
+
+Do not expose credentials in reports.
+
+Ensure public legal and informational pages remain accessible.
+
+Preserve:
+
+- Privacy Policy
+- Terms of Use
+- Contact
+- Founder page
+- About
+- Data sources
+- Acknowledgements
+- Disclaimer
+
+Do not introduce misleading partnerships, endorsements or certifications.
+
+---
+
+# 23. SEO AND BRAND DISCOVERABILITY
+
+Inspect:
+
+- Page titles
+- Meta descriptions
+- Canonical URLs
+- Sitemap
+- Robots.txt
+- Structured data
+- Social sharing previews
+- Favicon
+- Internal links
+- Redirects
+- Indexable content
+- Duplicate routes
+
+Ensure FootBuzz has consistent branding across search previews and shared links.
+
+Preserve existing search visibility.
+
+Use accurate structured data.
+
+Do not guarantee search rankings or indexing.
+
+---
+
+# 24. PWA AND FUTURE MICROSOFT STORE READINESS
+
+Assess whether FootBuzz can function as an installable Progressive Web App.
+
+Inspect:
+
+- Web application manifest
+- Application name
+- Short name
+- Theme color
+- Background color
+- Application icons
+- Maskable icons
+- Standalone display mode
+- Start URL
+- Application scope
+- Service worker
+- Offline fallback
+- Update handling
+- Installation experience
+
+Prepare achievable PWA improvements without disrupting existing functionality.
+
+Assess compatibility with future Windows PWA packaging.
+
+Do not create external developer accounts, submit identity documents or publish the application.
+
+Report Microsoft Store preparation separately from actual Store certification.
+
+---
+
+# 25. FINAL EXAMINATION SUBJECTS
+
+Score the following 30 sectors independently out of 10:
+
+01. Football Data Accuracy
+02. Data Provider Reliability
+03. Universal Search
+04. Matchup Search Accuracy
+05. Historical Match Discovery
+06. Authentication
+07. Account Management
+08. Database and State Integrity
+09. Team Identification
+10. Player Identification
+11. Logo and Image Quality
+12. Match Centre
+13. Formation Visualization
+14. Advanced Football Tools
+15. Homepage Organization
+16. Navigation
+17. Interactive Functionality
+18. UI/UX Quality
+19. Brand Identity
+20. Dark Mode
+21. Light Mode
+22. Mobile Responsiveness
+23. Desktop Responsiveness
+24. News and Tournament Freshness
+25. Performance
+26. Accessibility
+27. Security and Privacy
+28. Technical SEO
+29. Error Recovery
+30. PWA and Overall Release Readiness
+
+Maximum score: 300.
+
+Minimum passing score per sector: 9.75/10.
+
+Minimum aggregate score if all sectors pass: 292.5/300.
+
+Every individual sector must pass independently.
+
+---
+
+# 26. EXTREMELY STRICT MARKING SYSTEM
+
+Do not behave like a generous examiner.
+
+Establish objective acceptance criteria and their weights before performing repairs.
+
+Calculate each sector score using:
+
+Sector Score = 10 × Weighted Passed Requirements ÷ Total Weighted Applicable Requirements
+
+Failed, blocked and untested applicable requirements do not count as passed.
+
+Do not round 9.74 to 9.75.
+
+Do not round 9.99 to 10.
+
+Report scores to two decimal places, without rounding a failing raw score into a passing score.
+
+Marking principles:
+
+10.00 — All applicable acceptance criteria verified.
+
+9.75–9.99 — Exceptional quality with only permitted minor limitations.
+
+9.00–9.74 — Excellent but below release examination standard.
+
+8.00–8.99 — Good but requires further engineering.
+
+7.00–7.99 — Significant improvements required.
+
+Below 7.00 — Unsatisfactory.
+
+Automatic examination failures include:
+
+- Critical data inaccuracies
+- Incorrect exact-match search results
+- Broken critical authentication workflows
+- Unauthorized data access
+- Fabricated statistics
+- Misleading visual assets
+- Critical mobile usability failures
+- Non-functional primary navigation
+- Fabricated testing evidence
+
+A critical defect prevents full release certification regardless of the numerical score.
+
+A score of 9.75 is not permission to ignore a critical defect.
+
+For visual quality, use a documented design rubric and acknowledge subjective judgement.
+
+Do not present subjective visual ratings as purely scientific measurements.
+
+---
+
+# 27. INDEPENDENT ADVERSARIAL REVIEW
+
+After initial implementation, switch to the role of independent examiner.
+
+Attempt to identify weaknesses that the implementation process overlooked.
+
+Ask:
+
+- Is this feature genuinely working?
+- Does the evidence prove it?
+- Is the data authentic?
+- Could the user receive an incorrect result?
+- Does it work on smaller screens?
+- Does it survive provider failures?
+- Is the interface misleading?
+- Is this asset correctly identified?
+- Is the claimed score justified?
+- Is the application ready for real users?
+
+Reject unsupported claims.
+
+Return failed sectors to the autonomous repair process.
+
+Repeat the examination after corrections.
+
+Document disagreements between implementation assumptions and verified results.
+
+---
+
+# 28. MANDATORY AUDIT FILES
+
+Create a dedicated non-public audit directory.
+
+Generate:
+
+01_MASTER_AUDIT_REPORT.md
+
+02_FINAL_REPORT_CARD.md
+
+03_COMPLETE_TEST_INVENTORY.md
+
+04_DATA_INTEGRITY_REPORT.md
+
+05_SEARCH_ENGINE_AUDIT.md
+
+06_AUTHENTICATION_AUDIT.md
+
+07_VISUAL_ASSET_AUDIT.md
+
+08_UI_UX_EXAMINATION.md
+
+09_ADVANCED_TOOLS_AUDIT.md
+
+10_RESPONSIVE_TEST_REPORT.md
+
+11_PERFORMANCE_REPORT.md
+
+12_ACCESSIBILITY_REPORT.md
+
+13_SECURITY_PRIVACY_REVIEW.md
+
+14_SEO_AUDIT.md
+
+15_PWA_READINESS_REPORT.md
+
+16_SELF_REPAIR_HISTORY.md
+
+17_UNRESOLVED_ISSUES.md
+
+18_MANUAL_ACTIONS_REQUIRED.md
+
+19_CHANGELOG.md
+
+20_FINAL_RELEASE_DECISION.md
+
+Also generate:
+
+- audit-summary.json
+- sector-scores.json
+- test-results.json
+- data-quality-metrics.json
+- visual-asset-metrics.json
+- issue-register.json
+- repair-history.json
+- verification-coverage.json
+
+Include actual execution commands, relevant test outputs and screenshots where supported.
+
+Never include credentials, private user records or authentication tokens.
+
+---
+
+# 29. FINAL FOOTBUZZ REPORT CARD DOCUMENT
+
+Create a professionally formatted final report card containing:
+
+- FootBuzz logo
+- Project name
+- Release version
+- Examination date
+- Founder name
+- Examination environment
+- Individual sector scores
+- Baseline scores
+- Final scores
+- Improvement achieved
+- Tests executed
+- Tests passed
+- Tests failed
+- Tests blocked
+- Verification coverage
+- Total issues discovered
+- Total issues resolved
+- Total self-repair cycles
+- Remaining defects
+- Final release decision
+
+Use a table:
+
+| Assessment Sector | Baseline | Final | Tests Passed | Grade | Status |
+
+Include all 30 sectors.
+
+Display:
+
+TOTAL SCORE: ___ / 300
+
+PERCENTAGE: ___%
+
+SECTORS PASSED: ___ / 30
+
+TOTAL TEST VARIATIONS: ___
+
+VERIFIED TEST COVERAGE: ___%
+
+CRITICAL DEFECTS REMAINING: ___
+
+FINAL RELEASE DECISION: ___
+
+Use actual results only.
+
+---
+
+# 30. PREMIUM FINAL REPORT CARD IMAGE
+
+Create a visually impressive report card image after the examination is complete.
+
+This must be a genuine representation of the final audit results.
+
+Do not create it before testing has finished.
+
+## Visual direction
+
+Design an executive-level technology release assessment certificate.
+
+Use:
+
+- Premium dark navy or obsidian background
+- FootBuzz emerald-green accents
+- Restrained metallic gold detailing
+- Fine geometric borders
+- Clean typography
+- Professional spacing
+- High-quality FootBuzz branding
+- Subtle football-inspired graphic elements
+- Strong information hierarchy
+- Clear, readable numerical scores
+
+The design should feel like a professional software engineering assessment combined with a premium football brand launch document.
+
+Avoid childish trophy graphics, excessive decoration and fake official seals.
+
+## Main heading
+
+FOOTBUZZ
+
+BETA 1.0
+
+FINAL ENGINEERING EXAMINATION
+
+## Secondary heading
+
+Internal AI-Assisted Release Assessment
+
+## Main score presentation
+
+Display the actual total score prominently.
+
+Example layout:
+
+___ / 300
+
+___%
+
+Do not use example scores in the final image.
+
+## Examination details
+
+Include:
+
+- Assessment date
+- Release version
+- Number of sectors examined
+- Number of sectors passed
+- Number of test variations executed
+- Number of verified successful tests
+- Number of defects repaired
+- Number of autonomous repair cycles
+- Actual final release decision
+
+## Founder acknowledgement
+
+John Christiano Rozario
+
+Founder & Project Lead — FootBuzz
+
+Acknowledge his contribution to:
+
+- Original project vision
+- Product direction
+- Feature requirements
+- Brand development
+- Iterative feedback
+- Quality expectations
+- Coordination of AI-assisted development
+
+Only claim contributions supported by the project history.
+
+## Engineering acknowledgement
+
+Google AI Studio
+
+AI-Assisted Engineering, Implementation & Testing Environment
+
+## Planning acknowledgement
+
+ChatGPT
+
+AI-Assisted Product Planning, Engineering Requirements & Quality Assurance Framework
+
+Do not imply that ChatGPT independently executed tests unless that actually occurred.
+
+Do not imply that Google or OpenAI officially endorses FootBuzz.
+
+## Closing statement
+
+Built through iterative development, rigorous examination, continuous refinement and evidence-driven engineering.
+
+## Mandatory disclaimer
+
+Internal AI-assisted project assessment. Not an official certification, endorsement or accreditation by Google, OpenAI, Microsoft or any football governing organization.
+
+## Output formats
+
+Create:
+
+- FOOTBUZZ_FINAL_REPORT_CARD.png
+- FOOTBUZZ_FINAL_REPORT_CARD.svg
+- FOOTBUZZ_FINAL_REPORT_CARD.pdf
+
+Where supported, use deterministic SVG or HTML rendering to ensure every score and name is spelled correctly.
+
+Prefer a high-resolution 2480 × 3508 portrait layout for the detailed report card.
+
+Also create a separate 1920 × 1080 landscape executive summary image if supported.
+
+If all 30 scores cannot remain readable in one image, create a detailed report card and a separate executive summary certificate.
+
+Do not sacrifice readability for decoration.
+
+Do not generate fake signatures.
+
+Use an actual report identifier linked to the corresponding audit files.
+
+---
+
+# 31. CERTIFICATION ELIGIBILITY
+
+The final assessment may receive one of the following outcomes:
+
+RELEASE EXAMINATION PASSED
+
+All 30 sectors achieve at least 9.75/10, all critical acceptance criteria pass and required verification evidence is available.
+
+CONDITIONAL PRIVATE BETA
+
+The application is suitable for limited testing but contains documented limitations.
+
+EXAMINATION INCOMPLETE
+
+Required tests could not be executed because of environmental or external limitations.
+
+EXAMINATION FAILED
+
+One or more critical requirements remain unsatisfied.
+
+If the examination does not pass, the final image must clearly display the actual outcome.
+
+Never issue a passing certificate for a failing or incomplete examination.
+
+---
+
+# 32. FINAL HANDOVER PACKAGE
+
+Create a consolidated report:
+
+FOOTBUZZ_BETA_1_FINAL_HANDOVER.md
+
+Include:
+
+- Executive summary
+- Complete project inventory
+- Original defects
+- Confirmed root causes
+- Corrections implemented
+- Files modified
+- Test methodology
+- Test variations
+- Before-and-after scores
+- Data integrity findings
+- Visual asset findings
+- Authentication results
+- Search results
+- Performance results
+- Responsive testing results
+- Security findings
+- PWA readiness
+- Remaining issues
+- Manual configuration requirements
+- Final release decision
+- Evidence locations
+- Reproduction instructions
+
+Package all sanitized reports into:
+
+FootBuzz-Beta-1.0-Final-Examination.zip
+
+Include the final report card images.
+
+Exclude private credentials and production user data.
+
+The complete package must be suitable for independent review by ChatGPT or a qualified software engineer.
+
+---
+
+# 33. FINAL EXECUTION ORDER
+
+Execute the assignment in this exact order:
+
+PHASE 1 — Project discovery and checkpoint.
+
+PHASE 2 — Complete baseline examination.
+
+PHASE 3 — Football data integrity repairs.
+
+PHASE 4 — Universal search repairs.
+
+PHASE 5 — Authentication and functionality repairs.
+
+PHASE 6 — Logo, image and visual asset corrections.
+
+PHASE 7 — Premium UI/UX refinement.
+
+PHASE 8 — Responsive and accessibility repairs.
+
+PHASE 9 — Performance and reliability optimization.
+
+PHASE 10 — Security, privacy and SEO examination.
+
+PHASE 11 — PWA readiness improvements.
+
+PHASE 12 — Minimum 20 meaningful test variations per functional feature.
+
+PHASE 13 — Independent adversarial examination.
+
+PHASE 14 — Autonomous self-repair.
+
+PHASE 15 — Complete regression testing.
+
+PHASE 16 — Final scoring.
+
+PHASE 17 — Audit documentation.
+
+PHASE 18 — Premium report card image generation.
+
+PHASE 19 — Final handover package.
+
+---
+
+# FINAL DIRECTIVE
+
+FootBuzz must not receive high scores simply because it looks impressive.
+
+It must earn them through verified functionality, authentic data, professional design, reliable engineering and transparent evidence.
+
+Examine every accessible feature.
+
+Challenge every unsupported assumption.
+
+Repair every achievable failure.
+
+Continue until every applicable sector reaches the minimum 9.75/10 standard or genuine blockers are documented.
+
+Do not stop after a successful build.
+
+Do not stop after the first examination.
+
+Do not manufacture success.
+
+Do not deploy to production.
+
+Deliver the strongest achievable version of FootBuzz Beta 1.0, followed by the complete audit evidence and professionally designed final report card.
+
+Begin execution now.

@@ -40,22 +40,22 @@ export const CompetitionsPage: React.FC = () => {
   return (
     <div className="space-y-6 pb-16 animate-in fade-in duration-200 max-w-6xl mx-auto">
       {/* Directory Banner */}
-      <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-xs space-y-4">
+      <div className="bg-white/95 dark:bg-[#0B172A] backdrop-blur-md rounded-2xl border border-slate-200/90 dark:border-slate-700/80 p-6 sm:p-8 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 text-[#009270] text-xs font-bold font-mono uppercase tracking-wider mb-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-[#009270] dark:text-emerald-300 text-xs font-bold font-mono uppercase tracking-wider mb-2">
               <Globe className="w-3.5 h-3.5" />
               Global Football Directory
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 font-display">
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-display">
               Global Football Competitions & Leagues
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
-              Discover verified leagues, cups, and continental tournaments from India, Asia, Europe, the Americas, and international federations directly from ESPN global data feeds.
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
+              Discover verified leagues, cups, and continental tournaments from India, Asia, Europe, the Americas, and international federations with live standings and top scorers.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-600 bg-slate-100 px-3 py-2 rounded-xl border border-slate-200 shrink-0">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
             <ShieldCheck className="w-4 h-4 text-[#009270]" />
             <span>{OFFICIAL_PROVIDER_COMPETITIONS.length} Provider Leagues Supported</span>
           </div>
@@ -71,7 +71,7 @@ export const CompetitionsPage: React.FC = () => {
               placeholder="Search leagues by name or country (e.g. Indian Super League, Premier League, La Liga)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#009270] focus:bg-white transition-all shadow-xs"
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#009270] focus:bg-white dark:focus:bg-[#0B172A] transition-all shadow-xs"
             />
           </div>
 
@@ -84,10 +84,10 @@ export const CompetitionsPage: React.FC = () => {
                 className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                   selectedRegion === reg
                     ? 'bg-[#009270] text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
-                {reg === 'all' ? '🌍 All Continents' : reg}
+                {reg === 'all' ? 'All Continents' : reg}
               </button>
             ))}
           </div>
@@ -184,13 +184,13 @@ export const CompetitionsPage: React.FC = () => {
             key={comp.id}
             onClick={() => {
               setSelectedLeagueFilter(comp.id);
-              navigateTo('home');
+              navigateTo('competition-detail', { competitionId: comp.slug });
             }}
-            className="group p-5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 hover:border-[#009270] hover:shadow-md transition-all cursor-pointer space-y-3 flex flex-col justify-between"
+            className="group p-5 rounded-2xl bg-white/95 dark:bg-[#0B172A] backdrop-blur-md border border-slate-200/90 dark:border-slate-700/80 hover:border-[#009270] hover:shadow-md transition-all cursor-pointer space-y-3 flex flex-col justify-between"
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200/80 p-1.5 flex items-center justify-center shrink-0">
+                <div className="w-12 h-12 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 p-1.5 flex items-center justify-center shrink-0">
                   {comp.logoUrl ? (
                     <img src={comp.logoUrl} alt={comp.name} className="max-w-full max-h-full object-contain" />
                   ) : (
@@ -199,29 +199,29 @@ export const CompetitionsPage: React.FC = () => {
                 </div>
 
                 <div className="flex flex-col items-end gap-1">
-                  <span className="text-[10px] font-mono font-bold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded uppercase">
+                  <span className="text-[10px] font-mono font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded uppercase">
                     {comp.country}
                   </span>
-                  <span className="text-[9px] font-mono font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                  <span className="text-[9px] font-mono font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded">
                     {comp.category}
                   </span>
                 </div>
               </div>
 
               <div>
-                <h3 className="text-base font-black text-slate-900 group-hover:text-[#009270] transition-colors leading-snug">
+                <h3 className="text-base font-black text-slate-900 dark:text-white group-hover:text-[#009270] transition-colors leading-snug">
                   {comp.name}
                 </h3>
-                <div className="text-xs text-slate-500 font-medium mt-0.5">
-                  Region: <span className="font-semibold text-slate-700">{comp.region}</span> · {comp.gender}
+                <div className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+                  Region: <span className="font-semibold text-slate-700 dark:text-slate-200">{comp.region}</span> · {comp.gender}
                 </div>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-600">
-              <span className="font-mono text-[11px] text-slate-400">Provider Slug: {comp.slug}</span>
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <span className="font-mono text-[11px] text-slate-400 dark:text-slate-500">{comp.slug}</span>
               <span className="text-[#009270] font-bold group-hover:translate-x-1 transition-transform flex items-center gap-1">
-                <span>View Fixtures</span>
+                <span>Standings & Leaders</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </span>
             </div>
@@ -230,9 +230,9 @@ export const CompetitionsPage: React.FC = () => {
       </div>
 
       {filteredCompetitions.length === 0 && (
-        <div className="bg-white/95 rounded-2xl border border-slate-200 p-12 text-center text-slate-500 space-y-2">
-          <Trophy className="w-8 h-8 text-slate-300 mx-auto" />
-          <div className="font-bold text-slate-700 text-sm">No provider competitions matched your filter.</div>
+        <div className="bg-white/95 dark:bg-[#0B172A] rounded-2xl border border-slate-200 dark:border-slate-700/80 p-12 text-center text-slate-500 dark:text-slate-400 space-y-2">
+          <Trophy className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+          <div className="font-bold text-slate-700 dark:text-slate-200 text-sm">No provider competitions matched your filter.</div>
           <p className="text-xs text-slate-400">Try adjusting your continent or search query above.</p>
         </div>
       )}

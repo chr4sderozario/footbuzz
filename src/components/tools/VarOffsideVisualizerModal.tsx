@@ -26,26 +26,27 @@ export const VarOffsideVisualizerModal: React.FC<VarOffsideVisualizerModalProps>
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200">
-      <div className="relative w-full max-w-2xl rounded-3xl bg-white border border-slate-200 shadow-2xl text-slate-900 overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative w-full max-w-2xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl text-slate-900 dark:text-slate-100 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="bg-gradient-to-r from-slate-950 via-[#1e1304] to-slate-950 text-white p-6 relative shrink-0">
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 p-2 rounded-full bg-black/20 hover:bg-black/40 text-white transition-colors"
+            aria-label="Close offside simulator"
+            className="absolute top-4 right-4 p-2 rounded-full bg-black/20 hover:bg-black/40 text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
 
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-mono font-bold tracking-wide border border-amber-500/30 mb-2">
             <Eye className="w-3.5 h-3.5" />
-            <span>HAWK-EYE 3D OFFSHIDE CALIBRATOR</span>
+            <span>EDUCATIONAL IFAB LAW 11 SIMULATOR</span>
           </div>
 
           <h2 className="text-xl sm:text-2xl font-black font-display text-white">
             VAR Review & Offside Line Projector
           </h2>
           <p className="text-xs text-slate-300">
-            Simulate calibrated 3D geometric vanishing lines, contact point freeze-frames, and IFAB Law 11 rulings.
+            Interactive demonstration illustrating geometric offside lines, freeze-frames, and IFAB Law 11 concepts. Not live match tracking data.
           </p>
         </div>
 
@@ -156,11 +157,11 @@ export const VarOffsideVisualizerModal: React.FC<VarOffsideVisualizerModalProps>
         </div>
 
         {/* Footer */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-between items-center">
-          <span className="text-[11px] font-mono text-slate-400">Hawk-Eye Official Protocol Simulator</span>
+        <div className="p-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center">
+          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">Educational Demo &middot; Not Official Broadcast Data</span>
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
+            className="px-5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-bold cursor-pointer"
           >
             Close
           </button>

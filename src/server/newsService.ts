@@ -74,10 +74,10 @@ export async function fetchVerifiedFootballNews(limit: number = 40): Promise<Foo
 
   try {
     const urls = [
-      `https://site.api.espn.com/apis/site/v2/sports/soccer/all/news?limit=${limit}`,
-      `https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/news?limit=15`,
-      `https://site.api.espn.com/apis/site/v2/sports/soccer/eng.w.1/news?limit=10`,
-      `https://site.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/news?limit=10`,
+      `https://site.web.api.espn.com/apis/site/v2/sports/soccer/all/news?limit=${limit}`,
+      `https://site.web.api.espn.com/apis/site/v2/sports/soccer/eng.1/news?limit=15`,
+      `https://site.web.api.espn.com/apis/site/v2/sports/soccer/eng.w.1/news?limit=10`,
+      `https://site.web.api.espn.com/apis/site/v2/sports/soccer/usa.nwsl/news?limit=10`,
     ];
 
     const responses = await Promise.all(

@@ -20,6 +20,7 @@ import {
   Search,
   AlertCircle,
   RefreshCw,
+  Target,
 } from 'lucide-react';
 import { Match } from '../../types/football';
 import { footballApi } from '../../services/footballApi';
@@ -52,6 +53,26 @@ export const MatchesPage: React.FC = () => {
 
   // Ticket modal state
   const [ticketModalMatch, setTicketModalMatch] = useState<Match | null>(null);
+
+  // Saved personal Matchday Predictor picks (strictly localStorage)
+  const savedPicks = React.useMemo(() => {
+    if (typeof window === 'undefined') return [] as Array<{
+      matchId: string;
+      label: string;
+      outcome: 'HOME' | 'DRAW' | 'AWAY';
+      homeScore?: number;
+      awayScore?: number;
+      gradedResult?: 'EXACT' | 'CORRECT' | 'MISS';
+    }>;
+    try {
+      const raw = window.localStorage.getItem('footbuzz_predictions_v1');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? Object.values(parsed).slice(0, 6) as any[] : [];
+    } catch {
+      return [];
+    }
+  }, [matches.length]);
 
   // Subscribe to service updates
   useEffect(() => {
@@ -181,7 +202,7 @@ export const MatchesPage: React.FC = () => {
           footballApi.cacheMatch(match);
           navigateTo('match-centre', { matchId: match.id });
         }}
-        className="border-b border-slate-100 hover:bg-slate-50/80 transition-colors cursor-pointer group text-xs text-slate-800"
+        className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer group text-xs text-slate-800 dark:text-slate-200"
       >
         {/* Time / Minute */}
         <td className="py-3 px-3 sm:px-4 whitespace-nowrap tabular-nums">
@@ -190,11 +211,11 @@ export const MatchesPage: React.FC = () => {
               {match.status === 'HT' ? 'HT' : match.minute ? `${match.minute}'` : 'LIVE'}
             </span>
           ) : isFinished ? (
-            <span className="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">FT</span>
+            <span className="font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">FT</span>
           ) : isPostponed ? (
-            <span className="font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">P-P</span>
+            <span className="font-bold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 rounded">P-P</span>
           ) : (
-            <span className="font-semibold text-slate-700">
+            <span className="font-semibold text-slate-700 dark:text-slate-200">
               {formatKickoffTime(match, preferredTimezone)}
             </span>
           )}
@@ -207,15 +228,15 @@ export const MatchesPage: React.FC = () => {
               LIVE
             </span>
           ) : isFinished ? (
-            <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-800 font-bold text-[10px]">
+            <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-[10px]">
               Finished
             </span>
           ) : isPostponed ? (
-            <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-[10px]">
+            <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-bold text-[10px]">
               Postponed
             </span>
           ) : (
-            <span className="px-2 py-0.5 rounded bg-emerald-100 text-[#00745A] font-bold text-[10px]">
+            <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-[#00745A] dark:text-emerald-300 font-bold text-[10px]">
               Scheduled
             </span>
           )}
@@ -223,7 +244,7 @@ export const MatchesPage: React.FC = () => {
 
         {/* Home Team */}
         <td className="py-3 px-3 sm:px-4 text-right">
-          <div className="flex items-center justify-end gap-2 font-bold text-slate-900 group-hover:text-[#009270] transition-colors">
+          <div className="flex items-center justify-end gap-2 font-bold text-slate-900 dark:text-white group-hover:text-[#009270] dark:group-hover:text-emerald-400 transition-colors">
             <span className="truncate">{match.homeTeam.shortName || match.homeTeam.name}</span>
             <ClubCrest teamId={match.homeTeam.id} name={match.homeTeam.name} code={match.homeTeam.code} crestUrl={match.homeTeam.crestUrl} size="xs" />
           </div>
@@ -232,7 +253,7 @@ export const MatchesPage: React.FC = () => {
         {/* Score / Divider (Displays '—' for missing or scheduled scores) */}
         <td className="py-3 px-2 text-center whitespace-nowrap">
           {match.score.home !== null && match.score.away !== null ? (
-            <div className="inline-flex items-center gap-1 tabular-nums font-black text-sm px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-900 border border-slate-200">
+            <div className="inline-flex items-center gap-1 tabular-nums font-black text-sm px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700">
               <span>{match.score.home}</span>
               <span className="text-slate-400">–</span>
               <span>{match.score.away}</span>
@@ -244,21 +265,21 @@ export const MatchesPage: React.FC = () => {
 
         {/* Away Team */}
         <td className="py-3 px-3 sm:px-4 text-left">
-          <div className="flex items-center justify-start gap-2 font-bold text-slate-900 group-hover:text-[#009270] transition-colors">
+          <div className="flex items-center justify-start gap-2 font-bold text-slate-900 dark:text-white group-hover:text-[#009270] dark:group-hover:text-emerald-400 transition-colors">
             <ClubCrest teamId={match.awayTeam.id} name={match.awayTeam.name} code={match.awayTeam.code} crestUrl={match.awayTeam.crestUrl} size="xs" />
             <span className="truncate">{match.awayTeam.shortName || match.awayTeam.name}</span>
           </div>
         </td>
 
         {/* Competition */}
-        <td className="py-3 px-3 text-slate-600 hidden md:table-cell">
+        <td className="py-3 px-3 text-slate-600 dark:text-slate-400 hidden md:table-cell">
           <div className="flex items-center gap-1.5 truncate max-w-[160px]">
             <span className="truncate text-[11px] font-medium">{match.competitionName}</span>
           </div>
         </td>
 
         {/* Venue */}
-        <td className="py-3 px-3 hidden lg:table-cell text-[11px] text-slate-500 truncate max-w-[180px]">
+        <td className="py-3 px-3 hidden lg:table-cell text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
           <div className="flex items-center gap-1 truncate">
             <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
             <span className="truncate">{match.venue || match.city || 'Stadium'}</span>
@@ -273,13 +294,13 @@ export const MatchesPage: React.FC = () => {
                 e.stopPropagation();
                 setTicketModalMatch(match);
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#009270] font-bold text-[11px] border border-emerald-200 transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-[#009270] dark:text-emerald-300 font-bold text-[11px] border border-emerald-200 dark:border-emerald-700/60 transition-colors"
             >
               <Ticket className="w-3 h-3" />
               <span>Tickets</span>
             </button>
           ) : (
-            <span className="text-[11px] font-bold text-[#009270] group-hover:underline">
+            <span className="text-[11px] font-bold text-[#009270] dark:text-emerald-400 group-hover:underline">
               Match Centre →
             </span>
           )}
@@ -291,14 +312,14 @@ export const MatchesPage: React.FC = () => {
   return (
     <div className="space-y-6 pb-16 animate-in fade-in duration-200">
       {/* 1. HEADER & DATE BANNER */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="bg-white dark:bg-[#0B172A] rounded-2xl border border-slate-200 dark:border-slate-700/80 p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 text-[#00745A] text-xs font-bold uppercase tracking-wider mb-1.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#00745A] dark:text-emerald-300 text-xs font-bold uppercase tracking-wider mb-1.5">
               <Calendar className="w-3.5 h-3.5" />
-              Official Football Fixtures & Results Hub
+              Official Football Fixtures &amp; Results Hub
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 font-display">
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-display">
               {dateHorizon === 'SELECTED_DATE'
                 ? formatDateFull(selectedDate)
                 : dateHorizon === 'TOMORROW'
@@ -307,11 +328,11 @@ export const MatchesPage: React.FC = () => {
                 ? 'Next 7 Days Schedule'
                 : 'Next 30 Days Fixtures'}
             </h1>
-            <p className="text-xs text-slate-500 mt-1 flex items-center gap-2">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2">
               <Clock className="w-3.5 h-3.5 text-slate-400" />
               <span>Timezone: {preferredTimezone}</span>
               {lastUpdated && (
-                <span className="text-slate-400">· Last verified: {new Date(lastUpdated).toLocaleTimeString()}</span>
+                <span className="text-slate-400 dark:text-slate-500">· Last verified: {new Date(lastUpdated).toLocaleTimeString()}</span>
               )}
             </p>
           </div>
@@ -321,7 +342,7 @@ export const MatchesPage: React.FC = () => {
             <button
               onClick={() => footballApi.fetchMatches(selectedDate, dateHorizon === 'SELECTED_DATE' ? 'today' : '7days')}
               disabled={isLoading}
-              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
               title="Refresh Provider Matches"
             >
               <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-[#009270]' : ''}`} />
@@ -331,8 +352,8 @@ export const MatchesPage: React.FC = () => {
               onClick={() => setGroupByCompetition(!groupByCompetition)}
               className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 ${
                 groupByCompetition
-                  ? 'bg-emerald-50 border-emerald-200 text-[#009270]'
-                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-700/60 text-[#009270] dark:text-emerald-300'
+                  : 'bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
               title="Group by Competition"
             >
@@ -340,13 +361,13 @@ export const MatchesPage: React.FC = () => {
               <span>Group by League</span>
             </button>
 
-            <div className="flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs">
+            <div className="flex items-center rounded-xl bg-slate-100 dark:bg-slate-900/70 p-1 border border-slate-200 dark:border-slate-700 text-xs">
               <button
                 onClick={() => setViewMode('TABLE')}
                 className={`px-3 py-1 rounded-lg font-bold transition-all flex items-center gap-1 ${
                   viewMode === 'TABLE'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-[#0B172A] text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <List className="w-3.5 h-3.5" />
@@ -356,8 +377,8 @@ export const MatchesPage: React.FC = () => {
                 onClick={() => setViewMode('CARDS')}
                 className={`px-3 py-1 rounded-lg font-bold transition-all flex items-center gap-1 ${
                   viewMode === 'CARDS'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-[#0B172A] text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Grid className="w-3.5 h-3.5" />
@@ -368,17 +389,17 @@ export const MatchesPage: React.FC = () => {
         </div>
 
         {/* Football Category Filter */}
-        <div className="pt-3 border-t border-slate-100">
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
           <CategoryFilterBar value={preferredCategory} onChange={setPreferredCategory} counts={categoryCounts} />
         </div>
 
         {/* 2. DATE NAVIGATION BAR */}
-        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           {/* Day Stepper */}
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => shiftDate(-1)}
-              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1 transition-colors"
+              className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold flex items-center gap-1 transition-colors"
               title="Previous Day"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -393,7 +414,7 @@ export const MatchesPage: React.FC = () => {
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 selectedDate === getTodayStr() && dateHorizon === 'SELECTED_DATE'
                   ? 'bg-[#009270] text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               Today
@@ -401,7 +422,7 @@ export const MatchesPage: React.FC = () => {
 
             <button
               onClick={() => shiftDate(1)}
-              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1 transition-colors"
+              className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold flex items-center gap-1 transition-colors"
               title="Next Day"
             >
               <span className="hidden sm:inline">Next Day</span>
@@ -411,9 +432,9 @@ export const MatchesPage: React.FC = () => {
 
           {/* Calendar Picker + Horizon Quick Tabs */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200">
               <CalendarDays className="w-3.5 h-3.5 text-slate-400" />
-              <span className="hidden sm:inline text-slate-500">Pick Date:</span>
+              <span className="hidden sm:inline text-slate-500 dark:text-slate-400">Pick Date:</span>
               <input
                 type="date"
                 value={selectedDate}
@@ -423,7 +444,7 @@ export const MatchesPage: React.FC = () => {
                     setDateHorizon('SELECTED_DATE');
                   }
                 }}
-                className="bg-transparent text-xs font-bold text-slate-900 focus:outline-hidden cursor-pointer"
+                className="bg-transparent text-xs font-bold text-slate-900 dark:text-white focus:outline-hidden cursor-pointer"
               />
             </div>
 
@@ -432,7 +453,7 @@ export const MatchesPage: React.FC = () => {
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 dateHorizon === 'TOMORROW'
                   ? 'bg-[#009270] text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               Tomorrow
@@ -443,7 +464,7 @@ export const MatchesPage: React.FC = () => {
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 dateHorizon === 'NEXT_7'
                   ? 'bg-[#009270] text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               Next 7 Days
@@ -454,7 +475,7 @@ export const MatchesPage: React.FC = () => {
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 dateHorizon === 'NEXT_30'
                   ? 'bg-[#009270] text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               Next 30 Days
@@ -463,7 +484,7 @@ export const MatchesPage: React.FC = () => {
         </div>
 
         {/* 3. FILTER TABS & SEARCH */}
-        <div className="pt-3 border-t border-slate-100 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
             {[
               { id: 'ALL', label: `All (${filteredMatches.length})` },
@@ -478,8 +499,8 @@ export const MatchesPage: React.FC = () => {
                 onClick={() => setStatusFilter(tab.id as any)}
                 className={`px-3 py-1 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
                   statusFilter === tab.id
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'text-slate-600 bg-slate-100 hover:bg-slate-200'
+                    ? 'bg-slate-900 dark:bg-[#009270] text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
                 {tab.label}
@@ -492,7 +513,7 @@ export const MatchesPage: React.FC = () => {
               <select
                 value={selectedCompId}
                 onChange={(e) => setSelectedCompId(e.target.value)}
-                className="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-hidden focus:border-[#009270]"
+                className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 focus:outline-hidden focus:border-[#009270]"
               >
                 <option value="all">All Leagues ({dynamicCompetitions.length})</option>
                 {dynamicCompetitions.map((c) => (
@@ -510,25 +531,52 @@ export const MatchesPage: React.FC = () => {
                 placeholder="Filter matches..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-hidden focus:border-[#009270]"
+                className="pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:border-[#009270]"
               />
             </div>
           </div>
         </div>
       </div>
 
+      {/* Saved Matchday Picks Strip (only appears when user has saved picks locally) */}
+      {savedPicks.length > 0 && (
+        <div className="bg-white dark:bg-[#0B172A] rounded-2xl border border-slate-200 dark:border-slate-700/80 p-4 shadow-xs space-y-2.5">
+          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
+            <Target className="w-4 h-4 text-[#009270] dark:text-emerald-400" />
+            <span>Your Saved Matchday Picks</span>
+            <span className="text-[10px] font-mono text-slate-400 font-semibold normal-case">· Saved on this device</span>
+          </div>
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            {savedPicks.map((p) => (
+              <button
+                key={`pick-${p.matchId}`}
+                onClick={() => navigateTo('match-centre', { matchId: p.matchId })}
+                className="shrink-0 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 hover:border-[#009270] text-left transition-colors text-xs"
+              >
+                <span className="font-bold text-slate-900 dark:text-white">{p.label}</span>
+                <span className="ml-2 font-mono text-[10px] font-bold text-[#009270] dark:text-emerald-400">
+                  {typeof p.homeScore === 'number' && typeof p.awayScore === 'number'
+                    ? `${p.homeScore}–${p.awayScore}`
+                    : p.outcome}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* 4. MATCH LIST OR EMPTY STATE */}
       {isLoading ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-xs space-y-3">
+        <div className="bg-white dark:bg-[#0B172A] rounded-2xl border border-slate-200 dark:border-slate-700/80 p-12 text-center shadow-xs space-y-3">
           <RefreshCw className="w-8 h-8 text-[#009270] animate-spin mx-auto" />
-          <div className="text-sm font-bold text-slate-800">Retrieving official matches from data provider...</div>
+          <div className="text-sm font-bold text-slate-800 dark:text-slate-200">Retrieving official matches from data provider...</div>
         </div>
       ) : filteredMatches.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-xs space-y-4">
-          <Calendar className="w-12 h-12 text-slate-300 mx-auto" />
+        <div className="bg-white dark:bg-[#0B172A] rounded-2xl border border-slate-200 dark:border-slate-700/80 p-12 text-center shadow-xs space-y-4">
+          <Calendar className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
           <div className="space-y-1">
-            <h2 className="text-base font-bold text-slate-900">No matches found for this date</h2>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">No matches found for this date</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
               There are no matches scheduled or reported by the official football provider for {formatDateFull(selectedDate)}.
             </p>
           </div>
@@ -547,7 +595,7 @@ export const MatchesPage: React.FC = () => {
             </button>
             <button
               onClick={() => setDateHorizon('NEXT_7')}
-              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors"
+              className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold transition-colors"
             >
               View Next 7 Days
             </button>
@@ -562,19 +610,19 @@ export const MatchesPage: React.FC = () => {
 
             return (
               <div key={`comp-group-${comp.id}`} className="space-y-3">
-                <div className="flex items-center justify-between pb-1 border-b border-slate-200">
+                <div className="flex items-center justify-between pb-1 border-b border-slate-200 dark:border-slate-700/80">
                   <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-black text-slate-900 font-display">{comp.name}</h2>
-                    <span className="text-[11px] text-slate-500 font-mono">({compMatches.length} matches)</span>
+                    <h2 className="text-sm font-black text-slate-900 dark:text-white font-display">{comp.name}</h2>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">({compMatches.length} matches)</span>
                   </div>
                 </div>
 
                 {viewMode === 'TABLE' ? (
-                  <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                  <div className="bg-white dark:bg-[#0B172A] rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-xs overflow-hidden">
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead>
-                          <tr className="border-b border-slate-100 bg-slate-50 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                          <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
                             <th className="py-2.5 px-3 sm:px-4">Time</th>
                             <th className="py-2.5 px-2 sm:px-3">Status</th>
                             <th className="py-2.5 px-3 sm:px-4 text-right">Home</th>
@@ -603,11 +651,11 @@ export const MatchesPage: React.FC = () => {
       ) : (
         // TABLE OR CARDS (UNGROUPED)
         viewMode === 'TABLE' ? (
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="bg-white dark:bg-[#0B172A] rounded-2xl border border-slate-200 dark:border-slate-700/80 shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/60 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                     <th className="py-2.5 px-3 sm:px-4">Time</th>
                     <th className="py-2.5 px-2 sm:px-3">Status</th>
                     <th className="py-2.5 px-3 sm:px-4 text-right">Home</th>

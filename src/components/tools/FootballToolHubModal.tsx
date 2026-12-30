@@ -157,7 +157,7 @@ export const FootballToolHubModal: React.FC<FootballToolHubModalProps> = ({ isOp
       desc: 'Simulate calibrated 3D geometric vanishing lines, contact point freeze-frames, and IFAB Law 11 rulings.',
       icon: Eye,
       color: 'bg-rose-600 text-white',
-      badge: 'Hawk-Eye 3D',
+      badge: 'Interactive Demo',
       action: () => setActiveModal('var-offside'),
     },
     // 7. Ballon d'Or
@@ -413,15 +413,15 @@ export const FootballToolHubModal: React.FC<FootballToolHubModalProps> = ({ isOp
       badge: 'Chants',
       action: () => setActiveModal('chants'),
     },
-    // 30. Direct Device Download
+    // 30. Install FootBuzz Web App
     {
       id: 'download-app',
-      title: 'Multi-Device App Download (APK/EXE/Mac/iOS)',
-      category: 'STANDALONE APP',
-      desc: 'Download FootBuzz directly as an Android APK (.apk), Windows PC launcher (.exe), or install to your home screen.',
+      title: 'Install FootBuzz App (PWA / Home Screen)',
+      category: 'INSTALLABLE APP',
+      desc: 'Install FootBuzz as a lightweight Progressive Web App on Android, Windows, macOS, Linux, or iOS Safari.',
       icon: Download,
       color: 'bg-emerald-600 text-white',
-      badge: 'APK & EXE',
+      badge: 'PWA Install',
       action: () => setActiveModal('pwa'),
     },
   ];
@@ -442,11 +442,12 @@ export const FootballToolHubModal: React.FC<FootballToolHubModalProps> = ({ isOp
     <>
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-5xl rounded-3xl bg-white border border-slate-200 shadow-2xl text-slate-900 overflow-hidden flex flex-col max-h-[92vh]">
+          <div className="relative w-full max-w-5xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl text-slate-900 dark:text-slate-100 overflow-hidden flex flex-col max-h-[92vh]">
             {/* Header */}
             <div className="bg-gradient-to-r from-[#009270] via-[#028060] to-[#091f16] text-white p-6 relative shrink-0">
               <button
                 onClick={onClose}
+                aria-label="Close command center"
                 className="absolute top-4 right-4 p-2 rounded-full bg-black/20 hover:bg-black/40 text-white transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -454,19 +455,19 @@ export const FootballToolHubModal: React.FC<FootballToolHubModalProps> = ({ isOp
 
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-white text-xs font-mono font-bold tracking-wide mb-2">
                 <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>30+ AUTHENTIC ADVANCED FOOTBALL ENGINES</span>
+                <span>30 FOOTBALL TOOLS, CALCULATORS & DEMOS</span>
               </div>
 
               <h2 className="text-xl sm:text-3xl font-black font-display text-white">
                 FootBuzz Command Center & Tool Hub
               </h2>
               <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed max-w-2xl">
-                Every single tool operates with verified real-world football rules, official FIFA/UEFA/AIFF data, mathematical Elo models, and interactive tactical visualizers.
+                Includes live-data hubs, historical reference archives, formula calculators, mini-games, and educational tactical simulations. Tools using illustrative sample data are labeled inside each view.
               </p>
             </div>
 
             {/* Search Toolbar */}
-            <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0">
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0">
               <div className="relative w-full sm:w-80">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -474,13 +475,13 @@ export const FootballToolHubModal: React.FC<FootballToolHubModalProps> = ({ isOp
                   placeholder="Search 30 features (e.g. Women's, xG, Ballon d'Or, VAR)..."
                   value={searchFilter}
                   onChange={(e) => setSearchFilter(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#009270]"
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-600 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-xs focus:outline-none focus:border-[#009270]"
                 />
               </div>
 
-              <div className="text-xs font-mono font-bold text-slate-600 flex items-center gap-1.5 shrink-0">
+              <div className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 shrink-0">
                 <CheckCircle2 className="w-4 h-4 text-[#009270]" />
-                <span>Showing {filteredTools.length} of {toolCards.length} Verified Features</span>
+                <span>Showing {filteredTools.length} of {toolCards.length} Features</span>
               </div>
             </div>
 
@@ -492,32 +493,32 @@ export const FootballToolHubModal: React.FC<FootballToolHubModalProps> = ({ isOp
                   <div
                     key={tool.id}
                     onClick={tool.action}
-                    className="p-4 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 hover:border-[#009270] shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between space-y-3 group"
+                    className="p-4 rounded-2xl bg-white dark:bg-slate-800/90 backdrop-blur-md border border-slate-200/90 dark:border-slate-700 hover:border-[#009270] shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between space-y-3 group"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <div className={`w-9 h-9 rounded-xl ${tool.color} flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform`}>
                           <Icon className="w-4 h-4" />
                         </div>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold">
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold">
                           {tool.badge}
                         </span>
                       </div>
 
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold pt-1">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold pt-1">
                         {tool.category}
                       </div>
 
-                      <h3 className="font-extrabold text-sm text-slate-900 group-hover:text-[#009270] transition-colors leading-snug">
+                      <h3 className="font-extrabold text-sm text-slate-900 dark:text-white group-hover:text-[#009270] dark:group-hover:text-emerald-400 transition-colors leading-snug">
                         {tool.title}
                       </h3>
 
-                      <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
                         {tool.desc}
                       </p>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between text-xs font-bold text-[#009270]">
+                    <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700 flex items-center justify-between text-xs font-bold text-[#009270] dark:text-emerald-400">
                       <span>Launch Feature</span>
                       <span className="group-hover:translate-x-1 transition-transform">→</span>
                     </div>
@@ -527,11 +528,11 @@ export const FootballToolHubModal: React.FC<FootballToolHubModalProps> = ({ isOp
             </div>
 
             {/* Footer */}
-            <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 shrink-0">
-              <span className="font-mono">All 30 tools active & ready with genuine verified data</span>
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 shrink-0">
+              <span className="font-mono">FootBuzz Tools &middot; Live data, calculators &amp; educational simulations</span>
               <button
                 onClick={onClose}
-                className="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white font-bold text-xs cursor-pointer"
               >
                 Close Hub
               </button>

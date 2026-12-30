@@ -17,6 +17,7 @@ import { isValidEspnMatch, fetchEspnEventSummary } from './src/server/espnServic
 import { runUniversalSearch } from './src/server/universalSearchService.js';
 import { fetchRealProviderMatches, fetchRealMatchSummary } from './src/server/apiHandler.js';
 import { OFFICIAL_PROVIDER_COMPETITIONS } from './src/services/espnCompetitionService.js';
+import { fetchLeagueStandingsAndLeaders, resolveEspnLeagueSlug } from './src/server/standingsService.js';
 import { fetchVerifiedFootballNews } from './src/server/newsService.js';
 import { deduplicateMatches, matchesCategoryFilter, type FootballCategoryFilter } from './src/utils/footballClassification.js';
 import {
@@ -313,6 +314,38 @@ app.get('/api/competitions', (_req: Request, res: Response) => {
     status: 'SUCCESS',
     lastUpdated: new Date().toISOString(),
   });
+});
+
+/**
+ * GET /api/standings?league=eng.1|ind.1|comp-pl|...
+ * Live allowlisted league standings and top scorers/assists.
+ */
+app.get('/api/standings', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=180');
+  const league = String(req.query.league || '').trim();
+  if (!league || !resolveEspnLeagueSlug(league)) {
+    res.status(400).json({
+      error: 'Invalid or unsupported competition slug.',
+      rows: [],
+      topScorers: [],
+      topAssists: [],
+      source: 'unavailable',
+    });
+    return;
+  }
+
+  try {
+    const data = await fetchLeagueStandingsAndLeaders(league);
+    res.json({ ...data, status: 'SUCCESS' });
+  } catch {
+    res.status(502).json({
+      error: 'Could not load standings right now.',
+      rows: [],
+      topScorers: [],
+      topAssists: [],
+      source: 'unavailable',
+    });
+  }
 });
 
 /**
