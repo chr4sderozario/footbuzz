@@ -8,12 +8,15 @@
  * - Supports spoiler-free mode, real broadcast "Where to watch", and null-safe scores
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, Suspense, lazy } from 'react';
 import { Heart, Bell, Share2, Tv } from 'lucide-react';
 import { Match } from '../../types/football';
 import { ClubCrest } from '../common/ClubCrest';
-import { MatchShareModal } from './MatchShareModal';
 import { useApp } from '../../context/AppContext';
+
+const MatchShareModal = lazy(() =>
+  import('./MatchShareModal').then((m) => ({ default: m.MatchShareModal }))
+);
 import {
   formatKickoffTime,
   isYouthAgeGroup,
@@ -282,7 +285,11 @@ export const MatchCard: React.FC<{
         </div>
       </article>
 
-      <MatchShareModal match={match} isOpen={shareModalOpen} onClose={() => setShareModalOpen(false)} />
+      {shareModalOpen && (
+        <Suspense fallback={null}>
+          <MatchShareModal match={match} isOpen={shareModalOpen} onClose={() => setShareModalOpen(false)} />
+        </Suspense>
+      )}
     </>
   );
 };

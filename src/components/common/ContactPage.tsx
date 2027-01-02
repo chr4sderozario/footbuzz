@@ -26,10 +26,10 @@ export const ContactPage: React.FC = () => {
   const [details, setDetails] = useState('');
 
   const mailtoHref = `mailto:johnrozario@footbuzz.in?subject=${encodeURIComponent(
-    `[FootBuzz Beta Feedback] ${category}`
+    `[FootBuzz Feedback] ${category}`
   )}&body=${encodeURIComponent(
     details.trim()
-      ? `${details.trim()}\n\n---\nCategory: ${category}\nPage: ${typeof window !== 'undefined' ? window.location.href : 'https://footbuzz.in'}`
+      ? `${details.trim()}\n\n---\nCategory: ${category}\nPage: https://www.footbuzz.in${typeof window !== 'undefined' ? window.location.pathname : '/'}`
       : `Category: ${category}\n\nPlease describe the issue or feedback:\n`
   )}`;
 
@@ -90,7 +90,7 @@ export const ContactPage: React.FC = () => {
               <h2 className="text-xl font-semibold text-[#009270]">Report an Issue or Send Feedback</h2>
             </div>
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              Spotted an incorrect score, missing match, broken image, or bug during Public Beta? Choose a category below to open a pre-filled email in your mail app.
+              Spotted an incorrect score, missing match, broken image, or bug? Choose a category below to open a pre-filled email in your mail app.
             </p>
             <div className="space-y-3">
               <div>

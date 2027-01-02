@@ -36,9 +36,6 @@ export const Footer: React.FC = () => {
               className="font-display text-lg font-bold tracking-tight text-white hover:text-emerald-300 transition-colors inline-flex items-center min-h-[44px] md:min-h-0"
             >
               Foot<span className="text-emerald-400">Buzz</span>
-              <span className="ml-2 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                Beta 1.0
-              </span>
             </a>
             <p className="text-xs text-slate-400 leading-relaxed">
               Everything Football. One Place. Live scores, fixtures, leagues and match discovery.
@@ -81,7 +78,7 @@ export const Footer: React.FC = () => {
             , Kolkata, India.
           </p>
 
-          <p className="text-slate-400">&copy; 2026 FootBuzz &middot; Public Beta 1.0</p>
+          <p className="text-slate-400">&copy; 2026 FootBuzz &middot; Football. Beyond the Score. &middot; Data: ESPN</p>
         </div>
       </div>
     </footer>

@@ -1,5 +1,42 @@
 {
   "version": 2,
+  "redirects": [
+    {
+      "source": "/leagues",
+      "destination": "/competitions",
+      "permanent": true
+    },
+    {
+      "source": "/league/:slug",
+      "destination": "/competitions/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/competition/:slug",
+      "destination": "/competitions/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/league/:slug/standings",
+      "destination": "/standings/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/team/:slug",
+      "destination": "/teams/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/player/:slug",
+      "destination": "/players/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/match/:slug",
+      "destination": "/matches/:slug",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/matches",

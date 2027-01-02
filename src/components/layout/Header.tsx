@@ -5,7 +5,7 @@
  * Keeps primary navigation uncluttered: Logo, Home, Live Scores, News, Leagues, Search, More, Account.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import {
   Search,
   User,
@@ -19,11 +19,15 @@ import {
   Bookmark,
   Settings,
   LogOut,
+  Bell,
 } from 'lucide-react';
 import { AccountSection, NavTab, getUserInitials, useApp } from '../../context/AppContext';
 import { PWAInstallButton } from '../common/PWAInstallButton';
-import { FootballToolHubModal } from '../tools/FootballToolHubModal';
 import { GlobalSearchBar } from '../search/GlobalSearchBar';
+
+const FootballToolHubModal = lazy(() =>
+  import('../tools/FootballToolHubModal').then((m) => ({ default: m.FootballToolHubModal }))
+);
 
 export const Header: React.FC = () => {
   const {
@@ -37,6 +41,8 @@ export const Header: React.FC = () => {
     logout,
     setAuthModalOpen,
     setIntroModalOpen,
+    unreadNotificationsCount,
+    setNotificationModalOpen,
   } = useApp();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -163,9 +169,6 @@ export const Header: React.FC = () => {
             <span className="text-xl font-extrabold tracking-tight text-white">
               FootBuzz
             </span>
-            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/15 text-emerald-50 leading-none">
-              Beta
-            </span>
           </button>
         </div>
 
@@ -233,6 +236,26 @@ export const Header: React.FC = () => {
             aria-label="Search football"
           >
             <Search className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setNotificationModalOpen(true)}
+            className="relative min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-[#00745A] hover:bg-black/20 text-white transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            aria-label={
+              unreadNotificationsCount > 0
+                ? `Open notifications (${unreadNotificationsCount} unread)`
+                : 'Open notifications'
+            }
+            title="Match Alerts"
+          >
+            <Bell className="w-4 h-4" />
+            {unreadNotificationsCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-300 ring-2 ring-[#009270]"
+              />
+            )}
           </button>
 
           {!authReady ? (
@@ -411,7 +434,11 @@ export const Header: React.FC = () => {
         </div>
       )}
 
-      <FootballToolHubModal isOpen={toolHubOpen} onClose={() => setToolHubOpen(false)} />
+      {toolHubOpen && (
+        <Suspense fallback={null}>
+          <FootballToolHubModal isOpen={toolHubOpen} onClose={() => setToolHubOpen(false)} />
+        </Suspense>
+      )}
     </header>
   );
 };

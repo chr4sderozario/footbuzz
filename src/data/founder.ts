@@ -21,10 +21,10 @@ export const FOUNDER_CONFIG = {
   country: 'India',
   foundedYear: 2026,
   organizationName: 'FootBuzz',
-  siteUrl: 'https://footbuzz.in',
-  founderPageUrl: 'https://footbuzz.in/founder',
-  acknowledgementsPageUrl: 'https://footbuzz.in/acknowledgements',
-  logoUrl: 'https://footbuzz.in/favicon.png',
+  siteUrl: 'https://www.footbuzz.in',
+  founderPageUrl: 'https://www.footbuzz.in/founder',
+  acknowledgementsPageUrl: 'https://www.footbuzz.in/acknowledgements',
+  logoUrl: 'https://www.footbuzz.in/favicon.png',
   contactPath: '/contact',
   /**
    * LinkedIn profile configuration.

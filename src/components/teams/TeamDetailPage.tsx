@@ -17,6 +17,7 @@ import { footballApi } from '../../services/footballApi';
 import { useApp } from '../../context/AppContext';
 import { ClubCrest } from '../common/ClubCrest';
 import { MatchCard } from '../matches/MatchCard';
+import { getCanonicalTeamUrl } from '../../utils/urlArchitecture';
 
 export const TeamDetailPage: React.FC<{ teamId: string }> = ({ teamId }) => {
   const team = footballApi.getTeamById(teamId);
@@ -28,13 +29,12 @@ export const TeamDetailPage: React.FC<{ teamId: string }> = ({ teamId }) => {
   const [copiedLink, setCopiedLink] = useState(false);
 
   const handleShareLink = () => {
-    const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://footbuzz.in';
-    const url = `${origin}/team/${encodeURIComponent(teamId)}`;
+    const url = getCanonicalTeamUrl(team || teamId);
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(url);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
-      addToast('Club Link Copied', 'Shareable club profile link copied.', 'SUCCESS');
+      addToast('Club Link Copied', 'Canonical FootBuzz club link copied.', 'SUCCESS');
     }
   };
 

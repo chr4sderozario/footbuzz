@@ -13,4 +13,4 @@ Allow: /favicon.ico
 Allow: /sitemap.xml
 Allow: /llms.txt
 
-Sitemap: https://footbuzz.in/sitemap.xml
+Sitemap: https://www.footbuzz.in/sitemap.xml

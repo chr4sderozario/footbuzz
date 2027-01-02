@@ -38,6 +38,26 @@ import {
 } from '../types/football';
 import { getBrowserTimezone } from '../utils/footballClassification';
 import { fetchSubscriptionStatus } from '../services/subscriptionService';
+import { footballApi } from '../services/footballApi';
+import {
+  buildCompetitionSlug,
+  buildMatchSlugFromMatch,
+  buildPlayerSlug,
+  buildTeamSlug,
+  getCompetitionPath,
+  getMatchPath,
+  getPlayerPath,
+  getStandingsPath,
+  getTeamPath,
+  parseFootBuzzPathname,
+} from '../utils/urlArchitecture';
+import {
+  type MatchScoreSnapshot,
+  createScoreSnapshotMap,
+  diffLiveScoresForAlerts,
+  dispatchSystemNotification,
+  requestGoalAlertPermission,
+} from '../utils/goalAlertsEngine';
 
 export type AccountSection = 'profile' | 'favourite-teams' | 'saved-matches' | 'settings';
 
@@ -101,16 +121,31 @@ function parseEntityDeepLink(pathname: string): {
   teamId?: string;
   playerId?: string;
   competitionId?: string;
+  newsSlug?: string;
+  isStandings?: boolean;
+  isLegacy?: boolean;
+  legacyKind?: string;
 } | null {
-  const clean = pathname.replace(/\/+$/, '') || '/';
-  const matchRes = clean.match(/^\/match\/([^/]+)$/i);
-  if (matchRes) return { tab: 'match-centre', matchId: decodeURIComponent(matchRes[1]) };
-  const teamRes = clean.match(/^\/team\/([^/]+)$/i);
-  if (teamRes) return { tab: 'team-detail', teamId: decodeURIComponent(teamRes[1]) };
-  const playerRes = clean.match(/^\/player\/([^/]+)$/i);
-  if (playerRes) return { tab: 'player-detail', playerId: decodeURIComponent(playerRes[1]) };
-  const leagueRes = clean.match(/^\/(?:league|competition)\/([^/]+)$/i);
-  if (leagueRes) return { tab: 'competition-detail', competitionId: decodeURIComponent(leagueRes[1]) };
+  const parsed = parseFootBuzzPathname(pathname);
+  if (!parsed) return null;
+  if (parsed.kind === 'matches-entity' || parsed.kind === 'legacy-match') {
+    return { tab: 'match-centre', matchId: parsed.slug, isLegacy: parsed.isLegacy, legacyKind: parsed.kind };
+  }
+  if (parsed.kind === 'teams-entity' || parsed.kind === 'legacy-team') {
+    return { tab: 'team-detail', teamId: parsed.slug, isLegacy: parsed.isLegacy, legacyKind: parsed.kind };
+  }
+  if (parsed.kind === 'players-entity' || parsed.kind === 'legacy-player') {
+    return { tab: 'player-detail', playerId: parsed.slug, isLegacy: parsed.isLegacy, legacyKind: parsed.kind };
+  }
+  if (parsed.kind === 'competitions-entity' || parsed.kind === 'legacy-competition') {
+    return { tab: 'competition-detail', competitionId: parsed.slug, isLegacy: parsed.isLegacy, legacyKind: parsed.kind };
+  }
+  if (parsed.kind === 'standings-entity' || parsed.kind === 'legacy-standings') {
+    return { tab: 'competition-detail', competitionId: parsed.slug, isStandings: true, isLegacy: parsed.isLegacy, legacyKind: parsed.kind };
+  }
+  if (parsed.kind === 'news-entity') {
+    return { tab: 'lightning-news', newsSlug: parsed.slug, isLegacy: false };
+  }
   return null;
 }
 
@@ -764,7 +799,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => unsub();
   }, [buildProfileFromAuth, syncProfileFromFirestore, refreshSubscription]);
 
-  // History popstate support for /founder, /contact, and account routes
+  // Automatically redirect legacy URLs (/match/:id, /team/:id, /player/:id, /league/:id)
+  // to clean FootBuzz canonical slugs in-browser (preserving bookmarks & shared links)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const pathname = window.location.pathname;
+    const parsed = parseFootBuzzPathname(pathname);
+    if (!parsed || !parsed.isLegacy) return;
+
+    const replaceUrl = (nextPath: string) => {
+      if (window.location.pathname !== nextPath) {
+        window.history.replaceState(window.history.state, '', nextPath);
+      }
+    };
+
+    if (parsed.kind === 'legacy-team') {
+      const t = footballApi.getTeamById(parsed.slug);
+      replaceUrl(getTeamPath(t || parsed.slug));
+    } else if (parsed.kind === 'legacy-player') {
+      const p = footballApi.getPlayerById(parsed.slug);
+      replaceUrl(getPlayerPath(p || parsed.slug));
+    } else if (parsed.kind === 'legacy-competition') {
+      const c = footballApi.getCompetitionById(parsed.slug);
+      replaceUrl(getCompetitionPath(c || parsed.slug));
+    } else if (parsed.kind === 'legacy-standings') {
+      const c = footballApi.getCompetitionById(parsed.slug);
+      replaceUrl(getStandingsPath(c || parsed.slug));
+    } else if (parsed.kind === 'legacy-match') {
+      const m = footballApi.getMatchById(parsed.slug);
+      if (m) {
+        replaceUrl(getMatchPath(footballApi.getMatchSlug(m)));
+      } else {
+        fetch(`/api/resolve?type=match&slug=${encodeURIComponent(parsed.slug)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (data?.found && data.slug) {
+              replaceUrl(getMatchPath(data.slug));
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }, []);
+
+  // History popstate support for /founder, /contact, account, and canonical entity routes
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handlePopState = () => {
@@ -1150,36 +1228,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           window.history.pushState({ tab, query: targetQ }, '', nextUrl);
         }
       } else if (tab === 'match-centre' && (params?.matchId ?? selectedMatchId)) {
-        const id = String(params?.matchId ?? selectedMatchId);
-        const nextPath = `/match/${encodeURIComponent(id)}`;
-        if (currentClean !== nextPath) window.history.pushState({ tab, matchId: id }, '', nextPath);
+        const rawId = String(params?.matchId ?? selectedMatchId);
+        const matchObj = params?.match || footballApi.getMatchById(rawId);
+        const slug = matchObj
+          ? footballApi.getMatchSlug(matchObj)
+          : params?.matchSlug || (rawId.includes('-vs-') ? rawId : buildMatchSlugFromMatch({ homeTeam: { name: 'match' }, awayTeam: { name: 'centre' }, date: '', id: rawId } as any, true));
+        const nextPath = getMatchPath(slug);
+        if (currentClean !== nextPath) window.history.pushState({ tab, matchId: rawId, slug }, '', nextPath);
       } else if (tab === 'team-detail' && (params?.teamId ?? selectedTeamId)) {
-        const id = String(params?.teamId ?? selectedTeamId);
-        const nextPath = `/team/${encodeURIComponent(id)}`;
-        if (currentClean !== nextPath) window.history.pushState({ tab, teamId: id }, '', nextPath);
+        const rawId = String(params?.teamId ?? selectedTeamId);
+        const teamObj = footballApi.getTeamById(rawId);
+        const slug = teamObj ? buildTeamSlug(teamObj.name, teamObj.id) : params?.teamName ? buildTeamSlug(params.teamName, rawId) : buildTeamSlug(rawId.replace(/^team-/i, ''), rawId);
+        const nextPath = getTeamPath(slug);
+        if (currentClean !== nextPath) window.history.pushState({ tab, teamId: rawId, slug }, '', nextPath);
       } else if (tab === 'player-detail' && (params?.playerId ?? selectedPlayerId)) {
-        const id = String(params?.playerId ?? selectedPlayerId);
-        const nextPath = `/player/${encodeURIComponent(id)}`;
-        if (currentClean !== nextPath) window.history.pushState({ tab, playerId: id }, '', nextPath);
+        const rawId = String(params?.playerId ?? selectedPlayerId);
+        const playerObj = footballApi.getPlayerById(rawId);
+        const slug = playerObj ? buildPlayerSlug(playerObj.name, playerObj.id) : params?.playerName ? buildPlayerSlug(params.playerName, rawId) : buildPlayerSlug(rawId.replace(/^player-/i, ''), rawId);
+        const nextPath = getPlayerPath(slug);
+        if (currentClean !== nextPath) window.history.pushState({ tab, playerId: rawId, slug }, '', nextPath);
       } else if (tab === 'competition-detail' && (params?.competitionId ?? selectedCompetitionId)) {
-        const id = String(params?.competitionId ?? selectedCompetitionId);
-        const nextPath = `/league/${encodeURIComponent(id)}`;
-        if (currentClean !== nextPath) window.history.pushState({ tab, competitionId: id }, '', nextPath);
+        const rawId = String(params?.competitionId ?? selectedCompetitionId);
+        const compObj = footballApi.getCompetitionById(rawId);
+        const slug = compObj ? buildCompetitionSlug(compObj.name, compObj.id) : buildCompetitionSlug(rawId);
+        const nextPath = params?.view === 'standings' ? getStandingsPath(slug) : getCompetitionPath(slug);
+        if (currentClean !== nextPath) window.history.pushState({ tab, competitionId: rawId, slug }, '', nextPath);
       } else if (
         tab === 'competitions' ||
         tab === 'discover' ||
         tab === 'matches' ||
         tab === 'history' ||
         tab === 'womens-football' ||
-        tab === 'tournament-countdowns'
+        tab === 'tournament-countdowns' ||
+        tab === 'lightning-news'
       ) {
         const tabPaths: Record<string, string> = {
-          competitions: '/leagues',
+          competitions: '/competitions',
           discover: '/discover',
           matches: '/matches',
           history: '/history',
           'womens-football': '/womens-football',
           'tournament-countdowns': '/tournament-countdowns',
+          'lightning-news': '/news',
         };
         const nextPath = tabPaths[tab] || '/';
         if (currentClean !== nextPath) window.history.pushState({ tab }, '', nextPath);
@@ -1230,12 +1320,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return false;
     }
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
-      await Notification.requestPermission();
+      await requestGoalAlertPermission();
     }
     const next = [...remindedMatchIds, matchId];
     setRemindedMatchIds(next);
     try { localStorage.setItem('footbuzz_reminded_matches', JSON.stringify(next)); } catch {}
-    addToast('Reminder Scheduled', 'You will receive an alert prior to kickoff.', 'SUCCESS');
+    addToast('Reminder Scheduled', 'You will receive alerts for kickoff, goals, and full-time.', 'SUCCESS');
     return true;
   };
 
@@ -1283,6 +1373,74 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     addToast('Preferences Updated', 'Match notification settings saved.', 'SUCCESS');
   };
+
+  // Real live match alert subscription (diffs verified provider snapshots on every poll)
+  const prevScoreMapRef = useRef<Map<string, MatchScoreSnapshot> | null>(null);
+  const emittedAlertKeysRef = useRef<Set<string>>(new Set());
+  const alertStateRef = useRef({
+    remindedMatchIds,
+    followedMatchIds,
+    followedTeamIds,
+    notificationPreferences,
+  });
+  alertStateRef.current = {
+    remindedMatchIds,
+    followedMatchIds,
+    followedTeamIds,
+    notificationPreferences,
+  };
+
+  useEffect(() => {
+    const evaluateAlerts = () => {
+      const currentMatches = footballApi.getAllMatches();
+      if (!currentMatches.length) return;
+      if (!prevScoreMapRef.current) {
+        prevScoreMapRef.current = createScoreSnapshotMap(currentMatches);
+        return;
+      }
+
+      const st = alertStateRef.current;
+      const watchedMatchIds = Array.from(new Set([...st.remindedMatchIds, ...st.followedMatchIds]));
+      const { alerts, nextMap } = diffLiveScoresForAlerts({
+        prevMap: prevScoreMapRef.current,
+        currentMatches,
+        watchedMatchIds,
+        favoriteTeamIds: st.followedTeamIds,
+        preferences: st.notificationPreferences,
+        emittedKeys: emittedAlertKeysRef.current,
+      });
+      prevScoreMapRef.current = nextMap;
+
+      if (alerts.length === 0) return;
+
+      const newNotifs: InAppNotification[] = alerts.map((a) => ({
+        id: a.dedupeKey,
+        type: a.type,
+        title: a.title,
+        message: a.body,
+        matchId: a.matchId,
+        timestamp: a.timestamp,
+        read: false,
+      }));
+      setNotifications((prev) => [...newNotifs, ...prev].slice(0, 50));
+
+      alerts.forEach((a) => {
+        addToast(a.title, a.body, a.type === 'GOAL' ? 'SUCCESS' : a.type === 'RED_CARD' ? 'ALERT' : 'INFO');
+        void dispatchSystemNotification({
+          title: a.title,
+          body: a.body,
+          url: a.canonicalUrl,
+          tag: a.tag,
+        });
+      });
+    };
+
+    evaluateAlerts();
+    const unsubscribe = footballApi.subscribe(evaluateAlerts);
+    return () => {
+      unsubscribe();
+    };
+  }, [addToast]);
 
   // Freshness timer
   const [elapsedFreshnessSeconds, setElapsedFreshnessSeconds] = useState(1);

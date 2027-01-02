@@ -27,7 +27,7 @@ export const HISTORICAL_VERIFIED_MATCHES: Match[] = [
       name: 'Brazil',
       shortName: 'Brazil',
       code: 'BRA',
-      crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/205.png',
+      crestUrl: 'https://a.espncdn.com/i/teamlogos/countries/500/bra.png',
       country: 'Brazil',
     },
     awayTeam: {
@@ -35,7 +35,7 @@ export const HISTORICAL_VERIFIED_MATCHES: Match[] = [
       name: 'Italy',
       shortName: 'Italy',
       code: 'ITA',
-      crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/480.png',
+      crestUrl: 'https://a.espncdn.com/i/teamlogos/countries/500/ita.png',
       country: 'Italy',
     },
     score: {
@@ -120,7 +120,7 @@ export const HISTORICAL_VERIFIED_MATCHES: Match[] = [
       name: 'Argentina',
       shortName: 'Argentina',
       code: 'ARG',
-      crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/202.png',
+      crestUrl: 'https://a.espncdn.com/i/teamlogos/countries/500/arg.png',
       country: 'Argentina',
     },
     awayTeam: {
@@ -128,7 +128,7 @@ export const HISTORICAL_VERIFIED_MATCHES: Match[] = [
       name: 'France',
       shortName: 'France',
       code: 'FRA',
-      crestUrl: 'https://a.espncdn.com/i/teamlogos/soccer/500/478.png',
+      crestUrl: 'https://a.espncdn.com/i/teamlogos/countries/500/fra.png',
       country: 'France',
     },
     score: {

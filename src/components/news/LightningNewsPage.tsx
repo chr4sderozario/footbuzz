@@ -18,6 +18,7 @@ import { FootballNewsItem } from '../../types/football';
 import { useApp } from '../../context/AppContext';
 import { CategoryFilterBar } from '../common/CategoryFilterBar';
 import { matchesCategoryFilter } from '../../utils/footballClassification';
+import { getCanonicalNewsUrl } from '../../utils/urlArchitecture';
 
 export const LightningNewsPage: React.FC = () => {
   const { addToast, preferredCategory, setPreferredCategory } = useApp();
@@ -83,8 +84,9 @@ export const LightningNewsPage: React.FC = () => {
 
   const handleShare = (art: FootballNewsItem) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(art.url);
-      addToast('Story Copied', 'News link copied to clipboard.', 'SUCCESS');
+      const shareUrl = getCanonicalNewsUrl(art);
+      navigator.clipboard.writeText(shareUrl);
+      addToast('Story Link Copied', 'Canonical FootBuzz news link copied.', 'SUCCESS');
     }
   };
 

@@ -5,7 +5,7 @@
  * Interactive Lineups (Pitch & Card Grid), Substitution Animations, Moment of the Match, and Player Cards.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -38,18 +38,29 @@ import { Match, LineupPlayer, YouTubeVideoInfo } from '../../types/football';
 import { useApp } from '../../context/AppContext';
 import { ClubCrest } from '../common/ClubCrest';
 import { FootballPitch } from '../pitch/FootballPitch';
-import { MatchComparisonModal } from './MatchComparisonModal';
-import { PlayerComparisonModal } from '../players/PlayerComparisonModal';
 import { PlayerCard } from '../players/PlayerCard';
 import { PlayerModal } from '../players/PlayerModal';
-import { TicketModal } from '../common/TicketModal';
-import { MatchShareModal } from './MatchShareModal';
 import { MatchQuickPoll } from './MatchQuickPoll';
 import { MatchVideosSection } from './MatchVideosSection';
 import { ComingSoonModal, ComingSoonFeatureType } from '../common/ComingSoonModal';
+import { AudioCommentaryNarrator } from '../tools/AudioCommentaryNarrator';
+
+const MatchComparisonModal = lazy(() =>
+  import('./MatchComparisonModal').then((m) => ({ default: m.MatchComparisonModal }))
+);
+const PlayerComparisonModal = lazy(() =>
+  import('../players/PlayerComparisonModal').then((m) => ({ default: m.PlayerComparisonModal }))
+);
+const TicketModal = lazy(() =>
+  import('../common/TicketModal').then((m) => ({ default: m.TicketModal }))
+);
+const MatchShareModal = lazy(() =>
+  import('./MatchShareModal').then((m) => ({ default: m.MatchShareModal }))
+);
 import { PlayerAvatar } from '../common/PlayerAvatar';
 import { footballApi } from '../../services/footballApi';
 import { getMatchMood, getMatchCountdown } from '../../utils/footballUtils';
+import { getCanonicalMatchUrl } from '../../utils/urlArchitecture';
 import {
   formatEventMinute,
   getEventActorLabel,
@@ -171,9 +182,10 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
   }, [match.id, match.homeTeam.name, match.awayTeam.name, match.competitionName, match.date]);
 
   const handleShare = () => {
+    const canonicalUrl = getCanonicalMatchUrl(footballApi.getMatchSlug(match));
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href);
-      addToast('Link Copied', 'Match link copied to clipboard.', 'SUCCESS');
+      navigator.clipboard.writeText(canonicalUrl);
+      addToast('Link Copied', 'Official FootBuzz match link copied to clipboard.', 'SUCCESS');
     }
   };
 
@@ -720,6 +732,27 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
             )}
           </div>
 
+          {verifiedVideos.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('videos')}
+              className="w-full p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-between gap-3 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0 text-left">
+                <div className="w-9 h-9 rounded-lg bg-rose-600 flex items-center justify-center shrink-0">
+                  <Video className="w-4 h-4 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold truncate">Verified Match Highlights Available</div>
+                  <div className="text-[11px] text-slate-300 truncate">
+                    {verifiedVideos.length} {verifiedVideos.length === 1 ? 'video' : 'videos'} from official channels
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+            </button>
+          )}
+
           {/* Goal Scorers Showcase (Strictly Verified Player Names & Assists) */}
           {(isLive || match.status === 'FINISHED') && goalEvents.length > 0 && (
             <div className="p-4 rounded-2xl bg-[#F5F7FA] border border-slate-200 space-y-3">
@@ -1115,7 +1148,14 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
       {/* ========================================================================= */}
       {activeTab === 'commentary' && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
-          <h3 className="text-sm font-bold text-[#111827] uppercase tracking-wider">Match Events & Timeline</h3>
+          <h3 className="text-sm font-bold text-[#111827] uppercase tracking-wider">Match Events &amp; Timeline</h3>
+
+          <AudioCommentaryNarrator
+            events={activeEvents || []}
+            matchTitle={`${match.homeTeam.name} vs ${match.awayTeam.name}`}
+            isLive={isLive}
+            teamNames={teamNamesList}
+          />
 
           {/* Substitutions Strip */}
           {subEvents.length > 0 && (
@@ -1739,25 +1779,37 @@ const MatchCentreContent: React.FC<{ match: Match }> = ({ match }) => {
       )}
 
       {/* Match Comparison Modal */}
-      <MatchComparisonModal
-        initialMatchIdA={match.id}
-        isOpen={compareModalOpen}
-        onClose={() => setCompareModalOpen(false)}
-      />
+      {compareModalOpen && (
+        <Suspense fallback={null}>
+          <MatchComparisonModal
+            initialMatchIdA={match.id}
+            isOpen={compareModalOpen}
+            onClose={() => setCompareModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Ticket Modal */}
-      <TicketModal
-        match={match}
-        isOpen={ticketModalOpen}
-        onClose={() => setTicketModalOpen(false)}
-      />
+      {ticketModalOpen && (
+        <Suspense fallback={null}>
+          <TicketModal
+            match={match}
+            isOpen={ticketModalOpen}
+            onClose={() => setTicketModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      {/* Match Share Modal (Feature 28) */}
-      <MatchShareModal
-        match={match}
-        isOpen={shareModalOpen}
-        onClose={() => setShareModalOpen(false)}
-      />
+      {/* Match Share Modal (Feature 28 — lazy loaded with QR & Graphics Engine) */}
+      {shareModalOpen && (
+        <Suspense fallback={null}>
+          <MatchShareModal
+            match={match}
+            isOpen={shareModalOpen}
+            onClose={() => setShareModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Live AI Commentary & Live Chat Preview Modal */}
       <ComingSoonModal

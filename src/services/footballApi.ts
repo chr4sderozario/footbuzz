@@ -22,6 +22,13 @@ import {
   isExactMatchup,
 } from '../utils/footballSearchEngine';
 import { IWL_STANDINGS_2026, WOMENS_LEAGUES, WOMENS_TOP_TEAMS, WSL_STANDINGS_2026 } from '../data/womensFootball';
+import {
+  buildMatchSlugFromMatch,
+  buildTeamSlug,
+  buildPlayerSlug,
+  buildCompetitionSlug,
+  resolveCompetitionRecordBySlugOrId,
+} from '../utils/urlArchitecture';
 
 export interface SearchResults {
   query: string;
@@ -47,6 +54,7 @@ export interface SearchQueryOptions {
 export class FootballDataService {
   private matches: Match[] = [];
   private matchCache: Map<string, Match> = new Map();
+  private matchSlugIndex: Map<string, string> = new Map(); // slug -> internal match.id
   private teams: Team[] = [...TEAMS_DATA];
   private players: Player[] = [...PLAYERS_DATA];
   private competitions: Competition[] = [...COMPETITIONS_DATA];
@@ -205,27 +213,50 @@ export class FootballDataService {
 
   public getMatchById(id: string): Match | undefined {
     if (!id) return undefined;
-    const cleanId = id.replace(/^(espn-|fd-)/, '');
+    const decoded = decodeURIComponent(id).trim();
+    const mappedId = this.matchSlugIndex.get(decoded.toLowerCase());
+    if (mappedId && this.matchCache.has(mappedId)) {
+      return this.matchCache.get(mappedId);
+    }
+    const cleanId = decoded.replace(/^(espn-|fd-)/, '');
+    const fromHist = HISTORICAL_VERIFIED_MATCHES.find(
+      (hm) =>
+        hm.id === decoded ||
+        hm.providerMatchId === decoded ||
+        buildMatchSlugFromMatch(hm).toLowerCase() === decoded.toLowerCase()
+    );
     return (
-      this.matchCache.get(id) ||
+      this.matchCache.get(decoded) ||
       this.matchCache.get(`espn-${cleanId}`) ||
       this.matchCache.get(cleanId) ||
       this.matches.find(
         (m) =>
-          m.id === id ||
+          m.id === decoded ||
           m.id === `espn-${cleanId}` ||
           m.id === cleanId ||
-          m.providerMatchId === id ||
+          (m as any).publicSlug === decoded ||
+          buildMatchSlugFromMatch(m).toLowerCase() === decoded.toLowerCase() ||
+          m.providerMatchId === decoded ||
           m.providerMatchId === cleanId ||
           (m.providerMatchId && m.providerMatchId.replace(/^(espn-|fd-)/, '') === cleanId)
-      )
+      ) ||
+      fromHist
     );
+  }
+
+  public getMatchSlug(match: Match): string {
+    const existing = (match as any).publicSlug as string | undefined;
+    if (existing) return existing;
+    return buildMatchSlugFromMatch(match);
   }
 
   public cacheMatch(match: Match): void {
     if (match && match.id) {
       const normalized = reclassifyMatch(match);
+      const slug = (normalized as any).publicSlug || buildMatchSlugFromMatch(normalized);
+      (normalized as any).publicSlug = slug;
       this.matchCache.set(normalized.id, normalized);
+      this.matchSlugIndex.set(String(slug).toLowerCase(), normalized.id);
       const cleanId = normalized.id.replace(/^(espn-|fd-)/, '');
       this.matchCache.set(cleanId, normalized);
       this.matchCache.set(`espn-${cleanId}`, normalized);
@@ -244,12 +275,24 @@ export class FootballDataService {
     }
 
     try {
-      const cleanId = id.replace(/^(espn-|fd-)/, '');
-      const res = await fetch(`/api/matches/${encodeURIComponent(cleanId)}`);
+      const decoded = decodeURIComponent(id).trim();
+      let lookupTarget = decoded.replace(/^(espn-|fd-)/, '');
+      // If this looks like a canonical match slug, resolve it first via /api/resolve
+      if (decoded.includes('-vs-') || !/^\d+$/.test(lookupTarget)) {
+        const resResolve = await fetch(`/api/resolve?type=match&slug=${encodeURIComponent(decoded)}`);
+        if (resResolve.ok) {
+          const rj = await resResolve.json();
+          if (rj.found && (rj.providerId || rj.internalId)) {
+            lookupTarget = String(rj.providerId || rj.internalId).replace(/^(espn-|fd-)/, '');
+          }
+        }
+      }
+      const res = await fetch(`/api/matches/${encodeURIComponent(lookupTarget)}`);
       if (res.ok) {
         const data = await res.json();
         if (data.match) {
           const normalized = reclassifyMatch(data.match);
+          if (data.publicSlug) (normalized as any).publicSlug = data.publicSlug;
           this.cacheMatch(normalized);
           return normalized;
         }
@@ -268,14 +311,18 @@ export class FootballDataService {
   }
 
   public getTeamMatches(teamId: string): Match[] {
+    const resolved = this.getTeamById(teamId);
+    const targetId = resolved?.id || teamId;
     return this.matches.filter(
-      (m) => m.homeTeam.id === teamId || m.awayTeam.id === teamId
+      (m) => m.homeTeam.id === targetId || m.awayTeam.id === targetId
     );
   }
 
   public getCompetitionMatches(compId: string): Match[] {
+    const resolved = this.getCompetitionById(compId);
+    const targetId = resolved?.id || compId;
     return this.matches.filter(
-      (m) => m.competitionId === compId || m.competitionName.toLowerCase().includes(compId.replace('comp-', '').toLowerCase())
+      (m) => m.competitionId === targetId || m.competitionName.toLowerCase().includes(targetId.replace('comp-', '').toLowerCase())
     );
   }
 
@@ -284,8 +331,15 @@ export class FootballDataService {
     return this.competitions;
   }
 
-  public getCompetitionById(id: string): Competition | undefined {
-    return this.competitions.find((c) => c.id === id);
+  public getCompetitionById(idOrSlug: string): Competition | undefined {
+    const key = decodeURIComponent(String(idOrSlug || '')).toLowerCase().trim();
+    const rec = resolveCompetitionRecordBySlugOrId(key);
+    return this.competitions.find(
+      (c) =>
+        c.id.toLowerCase() === key ||
+        buildCompetitionSlug(c.name, c.id) === key ||
+        (rec && (c.id.toLowerCase() === rec.internalId?.toLowerCase() || buildCompetitionSlug(c.name, c.id) === rec.slug))
+    );
   }
 
   // --- Teams API ---
@@ -293,12 +347,20 @@ export class FootballDataService {
     return this.teams;
   }
 
-  public getTeamById(id: string): Team | undefined {
-    return this.teams.find((t) => t.id === id);
+  public getTeamById(idOrSlug: string): Team | undefined {
+    const key = decodeURIComponent(String(idOrSlug || '')).toLowerCase().trim();
+    return this.teams.find(
+      (t) =>
+        t.id.toLowerCase() === key ||
+        buildTeamSlug(t.name, t.id) === key ||
+        buildTeamSlug(t.shortName, t.id) === key
+    );
   }
 
   public getTeamPlayers(teamId: string): Player[] {
-    return this.players.filter((p) => p.currentTeamId === teamId);
+    const resolved = this.getTeamById(teamId);
+    const targetId = resolved?.id || teamId;
+    return this.players.filter((p) => p.currentTeamId === targetId);
   }
 
   // --- Players API ---
@@ -306,8 +368,13 @@ export class FootballDataService {
     return this.players;
   }
 
-  public getPlayerById(id: string): Player | undefined {
-    return this.players.find((p) => p.id === id);
+  public getPlayerById(idOrSlug: string): Player | undefined {
+    const key = decodeURIComponent(String(idOrSlug || '')).toLowerCase().trim();
+    return this.players.find(
+      (p) =>
+        p.id.toLowerCase() === key ||
+        buildPlayerSlug(p.name, p.id) === key
+    );
   }
 
   // --- History & Concepts ---

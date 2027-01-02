@@ -65,19 +65,23 @@ export const OFFICIAL_CLUB_LOGO_BY_ID: Record<string, string> = {
   'team-chennaiyin': 'https://a.espncdn.com/i/teamlogos/soccer/500/18000.png',
   'team-18000': 'https://a.espncdn.com/i/teamlogos/soccer/500/18000.png',
 
-  // National Teams (verified ESPN federation logo URLs)
-  'team-brazil': 'https://a.espncdn.com/i/teamlogos/soccer/500/205.png',
-  'team-brazil-nat': 'https://a.espncdn.com/i/teamlogos/soccer/500/205.png',
-  'team-spain': 'https://a.espncdn.com/i/teamlogos/soccer/500/479.png',
-  'team-spain-nat': 'https://a.espncdn.com/i/teamlogos/soccer/500/479.png',
-  'team-argentina': 'https://a.espncdn.com/i/teamlogos/soccer/500/202.png',
-  'team-argentina-nat': 'https://a.espncdn.com/i/teamlogos/soccer/500/202.png',
-  'team-france': 'https://a.espncdn.com/i/teamlogos/soccer/500/478.png',
-  'team-france-nat': 'https://a.espncdn.com/i/teamlogos/soccer/500/478.png',
-  'team-italy': 'https://a.espncdn.com/i/teamlogos/soccer/500/480.png',
-  'team-germany': 'https://a.espncdn.com/i/teamlogos/soccer/500/481.png',
-  'team-england': 'https://a.espncdn.com/i/teamlogos/soccer/500/474.png',
-  'team-portugal': 'https://a.espncdn.com/i/teamlogos/soccer/500/477.png',
+  // National Teams (verified directly against ESPN live API)
+  'team-brazil': 'https://a.espncdn.com/i/teamlogos/countries/500/bra.png',
+  'team-brazil-nat': 'https://a.espncdn.com/i/teamlogos/countries/500/bra.png',
+  'team-spain': 'https://a.espncdn.com/i/teamlogos/countries/500/esp.png',
+  'team-spain-nat': 'https://a.espncdn.com/i/teamlogos/countries/500/esp.png',
+  'team-argentina': 'https://a.espncdn.com/i/teamlogos/countries/500/arg.png',
+  'team-argentina-nat': 'https://a.espncdn.com/i/teamlogos/countries/500/arg.png',
+  'team-france': 'https://a.espncdn.com/i/teamlogos/countries/500/fra.png',
+  'team-france-nat': 'https://a.espncdn.com/i/teamlogos/countries/500/fra.png',
+  'team-italy': 'https://a.espncdn.com/i/teamlogos/countries/500/ita.png',
+  'team-italy-nat': 'https://a.espncdn.com/i/teamlogos/countries/500/ita.png',
+  'team-germany': 'https://a.espncdn.com/i/teamlogos/countries/500/ger.png',
+  'team-germany-nat': 'https://a.espncdn.com/i/teamlogos/countries/500/ger.png',
+  'team-england': 'https://a.espncdn.com/i/teamlogos/countries/500/eng.png',
+  'team-england-nat': 'https://a.espncdn.com/i/teamlogos/countries/500/eng.png',
+  'team-portugal': 'https://a.espncdn.com/i/teamlogos/countries/500/por.png',
+  'team-portugal-nat': 'https://a.espncdn.com/i/teamlogos/countries/500/por.png',
 };
 
 const OFFICIAL_CLUB_LOGO_BY_NAME: Array<{ pattern: RegExp; url: string }> = [

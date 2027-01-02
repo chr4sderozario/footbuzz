@@ -28,6 +28,12 @@ import { AccountSection, getUserInitials, useApp } from '../../context/AppContex
 import { COMMON_TIMEZONES } from '../../config/platformConfig';
 import { CategoryFilterBar } from '../common/CategoryFilterBar';
 import { footballApi } from '../../services/footballApi';
+import {
+  type AlertPermissionState,
+  getAlertPermissionState,
+  requestGoalAlertPermission,
+  sendTestGoalNotification,
+} from '../../utils/goalAlertsEngine';
 
 export const AccountPage: React.FC = () => {
   const {
@@ -72,6 +78,9 @@ export const AccountPage: React.FC = () => {
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [alertPermission, setAlertPermission] = useState<AlertPermissionState>(() =>
+    getAlertPermissionState()
+  );
 
   useEffect(() => {
     setDisplayName(effectiveName);
@@ -633,6 +642,49 @@ export const AccountPage: React.FC = () => {
                   />
                 </label>
               ))}
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-slate-600 dark:text-slate-300 font-medium">
+                  {alertPermission === 'granted'
+                    ? 'Device browser alerts: Enabled'
+                    : alertPermission === 'denied'
+                    ? 'Device alerts: Blocked in browser settings'
+                    : alertPermission === 'default'
+                    ? 'Device alerts: Not enabled yet'
+                    : 'In-app alerts active (browser unsupported)'}
+                </span>
+                {alertPermission === 'default' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const next = await requestGoalAlertPermission();
+                      setAlertPermission(next);
+                      if (next === 'granted') {
+                        addToast('Alerts Enabled', 'Browser goal alerts are active.', 'SUCCESS');
+                        await sendTestGoalNotification();
+                      } else if (next === 'denied') {
+                        addToast('Alerts Blocked', 'Enable notifications in your browser settings.', 'ALERT');
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#009270] hover:bg-[#007a5e] text-white font-bold text-xs cursor-pointer"
+                  >
+                    Enable Device Alerts
+                  </button>
+                )}
+                {alertPermission === 'granted' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await sendTestGoalNotification();
+                      if (res === 'sw' || res === 'notification') {
+                        addToast('Test Alert Sent', 'Check your notification shade.', 'SUCCESS');
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg border border-emerald-600/40 text-[#007a5e] dark:text-emerald-300 font-bold text-xs cursor-pointer"
+                  >
+                    Send Test Alert
+                  </button>
+                )}
+              </div>
             </section>
 
             {/* 5. Privacy Settings */}

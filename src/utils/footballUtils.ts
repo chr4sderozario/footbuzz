@@ -7,6 +7,7 @@
 
 import { Match, MatchEvent, MatchMoodType } from '../types/football';
 import { formatKickoffTime } from './footballClassification';
+import { getCanonicalMatchUrl } from './urlArchitecture';
 
 /**
  * Feature 9: Match Mood Visual Identity based on REAL match metadata.
@@ -174,5 +175,6 @@ export function generateMatchShareText(match: Match, preferredTimezone?: string)
     statusText = `${match.homeTeam.name} vs ${match.awayTeam.name} · Kickoff ${formatKickoffTime(match, preferredTimezone)} (${match.date})`;
   }
 
-  return `⚽ ${statusText}\n🏆 ${match.competitionName} · ${match.venue || 'Stadium'}\n⚡ Live match centre on FootBuzz: ${typeof window !== 'undefined' ? window.location.origin : ''}`;
+  const slug = (match as any).publicSlug || match;
+  return `⚽ ${statusText}\n🏆 ${match.competitionName} · ${match.venue || 'Stadium'}\n⚡ Match centre on FootBuzz: ${getCanonicalMatchUrl(slug)}`;
 }

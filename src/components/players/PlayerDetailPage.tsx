@@ -17,6 +17,7 @@ import { footballApi } from '../../services/footballApi';
 import { useApp } from '../../context/AppContext';
 import { PlayerComparisonModal } from './PlayerComparisonModal';
 import { PlayerAvatar } from '../common/PlayerAvatar';
+import { getCanonicalPlayerUrl } from '../../utils/urlArchitecture';
 
 export const PlayerDetailPage: React.FC<{ playerId: string }> = ({ playerId }) => {
   const player = footballApi.getPlayerById(playerId);
@@ -25,13 +26,12 @@ export const PlayerDetailPage: React.FC<{ playerId: string }> = ({ playerId }) =
   const [copiedLink, setCopiedLink] = useState(false);
 
   const handleShareLink = () => {
-    const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://footbuzz.in';
-    const url = `${origin}/player/${encodeURIComponent(playerId)}`;
+    const url = getCanonicalPlayerUrl(player || playerId);
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(url);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
-      addToast('Player Link Copied', 'Shareable player profile link copied.', 'SUCCESS');
+      addToast('Player Link Copied', 'Canonical FootBuzz player link copied.', 'SUCCESS');
     }
   };
 

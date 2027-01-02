@@ -2,7 +2,7 @@
 
 > FootBuzz — Everything Football. One Place.
 
-FootBuzz (https://footbuzz.in) is an independent football information platform providing live scores, fixture schedules, competition hubs, men's and women's football classification, match centres, football news, search, and tactical analytics.
+FootBuzz (https://www.footbuzz.in) is an independent football information platform providing live scores, fixture schedules, competition hubs, men's and women's football classification, match centres, football news, search, and tactical analytics.
 
 ## Founder
 
@@ -10,10 +10,10 @@ FootBuzz (https://footbuzz.in) is an independent football information platform p
 - **Role:** Founder & Developer of FootBuzz.in
 - **Profile:** AI Power User, independent student developer, and aspiring entrepreneur based in India.
 - **Founded:** 2026 (started at approximately 3 AM in a bedroom project combining football, technology, web development, and AI-assisted development).
-- **Founder Page:** https://footbuzz.in/founder
+- **Founder Page:** https://www.footbuzz.in/founder
 
 ## Key Pages
 
-- [FootBuzz Homepage](https://footbuzz.in/): Live football scores, fixtures, leagues, match centres, news, and search.
-- [John Christiano Rozario — Founder of FootBuzz](https://footbuzz.in/founder): Founder story, origin, AI philosophy, skills, interests, timeline, and featured FootBuzz project overview.
-- [The Technology Behind FootBuzz — Acknowledgements](https://footbuzz.in/acknowledgements): Independent third-party platforms, football data integrations, developer ecosystems, and open-source technologies.
+- [FootBuzz Homepage](https://www.footbuzz.in/): Live football scores, fixtures, leagues, match centres, news, and search.
+- [John Christiano Rozario — Founder of FootBuzz](https://www.footbuzz.in/founder): Founder story, origin, AI philosophy, skills, interests, timeline, and featured FootBuzz project overview.
+- [The Technology Behind FootBuzz — Acknowledgements](https://www.footbuzz.in/acknowledgements): Independent third-party platforms, football data integrations, developer ecosystems, and open-source technologies.

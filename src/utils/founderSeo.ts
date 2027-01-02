@@ -11,73 +11,73 @@ export const HOME_SEO = {
   title: 'FootBuzz — Everything Football. One Place.',
   description:
     'FootBuzz — Everything Football. One Place. Live scores, fixtures, tactical analytics, historic time machine, and football discovery.',
-  canonical: 'https://footbuzz.in/',
+  canonical: 'https://www.footbuzz.in/',
   ogType: 'website',
-  image: 'https://footbuzz.in/favicon.png',
+  image: 'https://www.footbuzz.in/favicon.png',
 } as const;
 
 export const FOUNDER_SEO = {
   title: 'John Christiano Rozario — Founder, AI Power User & Developer of FootBuzz',
   description:
     'Discover John Christiano Rozario, the founder and independent developer of FootBuzz.in, exploring artificial intelligence, entrepreneurship, technology and digital product development.',
-  canonical: 'https://footbuzz.in/founder',
+  canonical: 'https://www.footbuzz.in/founder',
   ogType: 'profile',
-  image: 'https://footbuzz.in/favicon.png',
+  image: 'https://www.footbuzz.in/favicon.png',
 } as const;
 
 export const ACKNOWLEDGEMENTS_SEO = {
   title: 'The Technology Behind FootBuzz — Acknowledgements',
   description:
     'Recognizing the platforms, data sources, developer ecosystems and open-source technologies that help power FootBuzz.in.',
-  canonical: 'https://footbuzz.in/acknowledgements',
+  canonical: 'https://www.footbuzz.in/acknowledgements',
   ogType: 'website',
-  image: 'https://footbuzz.in/favicon.png',
+  image: 'https://www.footbuzz.in/favicon.png',
 } as const;
 
 export const CONTACT_SEO = {
   title: 'Contact — FootBuzz',
   description:
     'Contact FootBuzz and operator John Christiano Rozario in Kolkata, India for feedback, data corrections, or privacy requests.',
-  canonical: 'https://footbuzz.in/contact',
+  canonical: 'https://www.footbuzz.in/contact',
   ogType: 'website',
-  image: 'https://footbuzz.in/favicon.png',
+  image: 'https://www.footbuzz.in/favicon.png',
 } as const;
 
 export const PRIVACY_SEO = {
   title: 'Privacy Policy — FootBuzz',
   description:
     'How FootBuzz handles local browser preferences, optional Firebase accounts, third-party football feeds, and user privacy requests.',
-  canonical: 'https://footbuzz.in/privacy',
+  canonical: 'https://www.footbuzz.in/privacy',
   ogType: 'website',
-  image: 'https://footbuzz.in/favicon.png',
+  image: 'https://www.footbuzz.in/favicon.png',
 } as const;
 
 export const TERMS_SEO = {
   title: 'Terms of Service — FootBuzz',
   description:
     'Terms of service governing use of FootBuzz, an independent football scores, fixtures, and news website operated from Kolkata, India.',
-  canonical: 'https://footbuzz.in/terms',
+  canonical: 'https://www.footbuzz.in/terms',
   ogType: 'website',
-  image: 'https://footbuzz.in/favicon.png',
+  image: 'https://www.footbuzz.in/favicon.png',
 } as const;
 
 export const ABOUT_SEO = {
   title: 'About FootBuzz — Independent Football Scores & Fixtures',
   description:
     'Learn what FootBuzz is, how live football scores and competitions are organized, and who operates the site in Kolkata, India.',
-  canonical: 'https://footbuzz.in/about',
+  canonical: 'https://www.footbuzz.in/about',
   ogType: 'website',
-  image: 'https://footbuzz.in/favicon.png',
+  image: 'https://www.footbuzz.in/favicon.png',
 } as const;
 
 export const SCHEMA_IDS = {
-  organization: 'https://footbuzz.in/#organization',
-  website: 'https://footbuzz.in/#website',
-  person: 'https://footbuzz.in/founder#person',
-  profilePage: 'https://footbuzz.in/founder#webpage',
-  breadcrumb: 'https://footbuzz.in/founder#breadcrumb',
-  ackPage: 'https://footbuzz.in/acknowledgements#webpage',
-  ackBreadcrumb: 'https://footbuzz.in/acknowledgements#breadcrumb',
+  organization: 'https://www.footbuzz.in/#organization',
+  website: 'https://www.footbuzz.in/#website',
+  person: 'https://www.footbuzz.in/founder#person',
+  profilePage: 'https://www.footbuzz.in/founder#webpage',
+  breadcrumb: 'https://www.footbuzz.in/founder#breadcrumb',
+  ackPage: 'https://www.footbuzz.in/acknowledgements#webpage',
+  ackBreadcrumb: 'https://www.footbuzz.in/acknowledgements#breadcrumb',
 } as const;
 
 /**

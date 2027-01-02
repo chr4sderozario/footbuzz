@@ -60,6 +60,14 @@ import {
   searchEspnTeams,
 } from './espnService.js';
 import { fetchVerifiedFootballNews } from './newsService.js';
+import {
+  getCompetitionPath,
+  getMatchPath,
+  getPlayerPath,
+  getStandingsPath,
+  getTeamPath,
+} from '../utils/urlArchitecture.js';
+import { slugRegistry } from './slugRegistry.js';
 
 export interface UniversalSearchOptions {
   timezone?: string;
@@ -335,7 +343,7 @@ function resolveStandingsForQuery(parsed: ParsedFootballQuery): SearchStandingRe
       gender: 'MEN',
       sourceNote: 'Live standings table is available on the competition hub; partial rows are not fabricated in search.',
       rows: [],
-      destinationUrl: `/league/${encodeURIComponent(resolveEspnLeagueSlug(parsed.matchedCompetition.id) || parsed.matchedCompetition.id)}`,
+      destinationUrl: getStandingsPath(parsed.matchedCompetition.name || parsed.matchedCompetition.id),
     });
   }
 
@@ -759,7 +767,7 @@ export async function runUniversalSearch(
           gender: parsed.matchedCompetition.gender === 'WOMEN' ? 'WOMEN' : 'MEN',
           sourceNote: 'Live ESPN Standings',
           rows: mappedRows,
-          destinationUrl: `/league/${encodeURIComponent(espnSlug)}`,
+          destinationUrl: getStandingsPath(parsed.matchedCompetition.name || espnSlug),
         };
         if (existingIdx >= 0) standings[existingIdx] = liveEntry;
         else standings.unshift(liveEntry);
@@ -852,7 +860,7 @@ export async function runUniversalSearch(
       competition: m.competitionName,
       status: m.status,
       imageUrl: m.homeTeam.crestUrl,
-      destinationUrl: `/search?q=${encodeURIComponent(`${m.homeTeam.name} vs ${m.awayTeam.name}`)}`,
+      destinationUrl: getMatchPath(slugRegistry.registerMatch(m).slug),
       relevanceScore: parsed.isMatchup || parsed.intent === 'rivalry' ? 980 : parsed.intent === 'live_matches' ? 960 : 800,
       gender: m.gender === 'MIXED' || m.gender === 'UNKNOWN' ? 'ALL' : m.gender,
       dataAvailability: m.isHistorical ? 'archive' : 'verified',
@@ -866,7 +874,7 @@ export async function runUniversalSearch(
       title: t.name,
       subtitle: [t.country, t.leagueName].filter(Boolean).join(' · '),
       imageUrl: t.crestUrl,
-      destinationUrl: `/search?q=${encodeURIComponent(t.shortName || t.name)}`,
+      destinationUrl: getTeamPath(slugRegistry.registerTeam({ id: t.id, name: t.name }).slug),
       relevanceScore: parsed.intent === 'team' && isExact ? 990 : 720,
       gender: isTeamRecordWomen(t) ? 'WOMEN' : 'MEN',
       dataAvailability: 'verified',
@@ -880,7 +888,7 @@ export async function runUniversalSearch(
       title: p.name,
       subtitle: [p.currentTeamName, p.position, p.nationality].filter(Boolean).join(' · '),
       imageUrl: p.photoUrl,
-      destinationUrl: `/search?q=${encodeURIComponent(p.name)}`,
+      destinationUrl: getPlayerPath(slugRegistry.registerPlayer({ id: p.id, name: p.name }).slug),
       relevanceScore: parsed.intent === 'player' && isExact ? 1000 : 710,
       dataAvailability: 'verified',
     });
@@ -893,7 +901,7 @@ export async function runUniversalSearch(
       title: c.name,
       subtitle: [c.country, c.season].filter(Boolean).join(' · '),
       imageUrl: c.emblem,
-      destinationUrl: `/search?q=${encodeURIComponent(c.name)}`,
+      destinationUrl: getCompetitionPath(c),
       relevanceScore: parsed.intent === 'competition' && isExact ? 990 : 680,
       gender: c.gender,
       dataAvailability: 'verified',

@@ -365,6 +365,31 @@ export default defineConfig(() => {
           founder: path.resolve(__dirname, 'founder/index.html'),
           acknowledgements: path.resolve(__dirname, 'acknowledgements/index.html'),
         },
+        output: {
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('/firebase/') || id.includes('/@firebase/')) {
+              return 'vendor-firebase';
+            }
+            if (id.includes('/framer-motion/') || id.includes('/motion/')) {
+              return 'vendor-motion';
+            }
+            if (id.includes('/lucide-react/')) {
+              return 'vendor-icons';
+            }
+            if (id.includes('/qrcode/')) {
+              return 'vendor-qrcode';
+            }
+            if (
+              id.includes('/react/') ||
+              id.includes('/react-dom/') ||
+              id.includes('/scheduler/')
+            ) {
+              return 'vendor-react';
+            }
+            return undefined;
+          },
+        },
       },
     },
     server: {

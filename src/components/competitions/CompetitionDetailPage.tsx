@@ -15,6 +15,7 @@ import { ClubCrest } from '../common/ClubCrest';
 import { CompetitionBadge } from '../common/CompetitionBadge';
 import { MatchCard } from '../matches/MatchCard';
 import { PlayerAvatar } from '../common/PlayerAvatar';
+import { resolveCompetitionRecordBySlugOrId } from '../../utils/urlArchitecture';
 
 interface LiveStandingRow {
   position: number;
@@ -79,9 +80,17 @@ export const CompetitionDetailPage: React.FC<{ competitionId: string }> = ({ com
   const { navigateTo } = useApp();
 
   const localComp = footballApi.getCompetitionById(competitionId);
-  const providerSlug = COMP_SLUG_MAP[competitionId.toLowerCase()] || competitionId.toLowerCase();
+  const resolvedRec = resolveCompetitionRecordBySlugOrId(competitionId);
+  const providerSlug =
+    resolvedRec?.providerSlug ||
+    COMP_SLUG_MAP[competitionId.toLowerCase()] ||
+    (localComp ? COMP_SLUG_MAP[localComp.id.toLowerCase()] : undefined) ||
+    competitionId.toLowerCase();
   const providerMeta = OFFICIAL_PROVIDER_COMPETITIONS.find(
-    (c) => c.slug.toLowerCase() === providerSlug || c.id.toLowerCase() === competitionId.toLowerCase()
+    (c) =>
+      c.slug.toLowerCase() === providerSlug ||
+      c.id.toLowerCase() === competitionId.toLowerCase() ||
+      (localComp && c.id.toLowerCase() === localComp.id.toLowerCase())
   );
 
   const compName = localComp?.name || providerMeta?.name || '';
